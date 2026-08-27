@@ -9,7 +9,10 @@
  *   - 90 tiny twinkling background stars
  *   - 25 vivid five-pointed stars that randomly appear, shine, and fade away
  *   - Random shooting stars (meteors) streaking across the sky with trails
- *   - An animated black bird (7-frame sprites) flying from edge to edge
+ *   - Random animated birds flying from edge to edge — every bird randomly
+ *     picks one of the loaded bird types: the black PNG sprites (7 frames)
+ *     or one of the three animated GIFs (brown / cute / parrot), which are
+ *     decoded client-side frame-by-frame (see utils/gif.ts)
  *
  * Timing rules (per AGENTS.md):
  *   - No setTimeout / setInterval. All spawn timers are driven from
@@ -20,6 +23,8 @@
  */
 
 import { BaseScreen, ScreenConfig } from './BaseScreen';
+import { decodeGif } from '../utils/gif';
+import { BalancedDeck } from '../utils/random';
 
 /**
  * Runtime state for a single colored five-point star.
@@ -80,7 +85,7 @@ interface Meteor {
     headSize: number;
 }
 
-/** An animated bird flying across the sky (7-frame sprite). */
+/** An animated bird flying across the sky. */
 interface Bird {
     /** Horizontal position (px) — center. */
     x: number;
@@ -94,10 +99,34 @@ interface Bird {
     life: number;
     /** Total lifetime in ms before removal. */
     maxLife: number;
+    /** Index into `birdAnimations` — which bird type this bird is. */
+    typeIndex: number;
     /** Milliseconds since the last frame swap. */
     frameTimer: number;
-    /** Index of the current sprite frame (0..6). */
+    /** Index of the current sprite frame within its bird type. */
     frameIndex: number;
+}
+
+/** A fully-loaded bird animation: sprite frames + per-frame delay (ms). */
+interface BirdAnimation {
+    /** Sprite frames (HTMLImageElement for PNGs, HTMLCanvasElement for GIFs). */
+    frames: CanvasImageSource[];
+    /** Per-frame delay in ms; frames.length === delays.length. */
+    delays: number[];
+    /** True when the sprite's HEAD is on the LEFT of the source image. */
+    headOnLeft: boolean;
+}
+
+/** Static definition of a selectable bird type. */
+interface BirdTypeDef {
+    /** Asset filename (full name for GIFs, prefix for numbered PNG frames). */
+    file: string;
+    /** True for animated GIFs (decoded client-side), false for numbered PNGs. */
+    isGif: boolean;
+    /** Frame interval in ms (PNG types; GIFs use their own per-frame delays). */
+    frameInterval: number;
+    /** True when the sprite's HEAD is on the LEFT of the source image. */
+    headOnLeft: boolean;
 }
 
 /**
@@ -155,11 +184,29 @@ const BIRD_SPEED_MAX = 0.19;
 /** Bird draw size range (px). */
 const BIRD_SIZE_MIN = 85;
 const BIRD_SIZE_MAX = 134;
-/** Milliseconds per bird sprite frame → controls wing-flap speed. */
-const BIRD_FRAME_INTERVAL = 75;
+/** Milliseconds per black-bird PNG sprite frame → controls wing-flap speed. */
+const BIRD_PNG_FRAME_INTERVAL = 75;
 
-/** Number of bird animation frames (assets/screens/stars/black-bird-1..7.png). */
-const BIRD_FRAME_COUNT = 7;
+/** Number of black-bird PNG animation frames (black-bird-1..7.png). */
+const BIRD_PNG_FRAME_COUNT = 7;
+
+/** Fallback frame interval (ms) when a GIF frame carries no delay info. */
+const BIRD_GIF_FALLBACK_INTERVAL = 30;
+
+/**
+ * Every bird type the scene can spawn. Spawns pick one at random (uniform),
+ * so the night sky mixes black, brown, cute and parrot birds.
+ *
+ * `headOnLeft` describes the SOURCE sprite: black/brown face left, while
+ * the cute and parrot sprites face right — the scene flips each sprite so
+ * the head always leads the flight direction.
+ */
+const BIRD_TYPES: BirdTypeDef[] = [
+    { file: 'black-bird', isGif: false, frameInterval: BIRD_PNG_FRAME_INTERVAL, headOnLeft: true },
+    { file: 'brown-bird.gif', isGif: true, frameInterval: BIRD_GIF_FALLBACK_INTERVAL, headOnLeft: true },
+    { file: 'cute-bird.gif', isGif: true, frameInterval: BIRD_GIF_FALLBACK_INTERVAL, headOnLeft: false },
+    { file: 'parrot-bird.gif', isGif: true, frameInterval: BIRD_GIF_FALLBACK_INTERVAL, headOnLeft: false },
+];
 
 /** Colored star lifecycle timing (ms) — delay, fade-in, shine, fade-out. */
 const STAR_APPEAR_DELAY_MAX = 3000;
@@ -209,7 +256,7 @@ function drawStar(
 
 /**
  * StarsScreen — a rich, colorful night sky with stars, moon, nebula,
- * shooting stars, and a passing animated bird.
+ * shooting stars, and random animated birds.
  */
 export class StarsScreen extends BaseScreen {
     /** All active colored five-point stars. */
@@ -224,8 +271,14 @@ export class StarsScreen extends BaseScreen {
     /** Active animated birds. */
     private birds: Bird[] = [];
 
-    /** Loaded bird sprite frames (assets/screens/stars/black-bird-1..7.png). */
-    private birdFrames: HTMLImageElement[] = [];
+    /** Loaded bird animations — one entry per successfully loaded bird type. */
+    private birdAnimations: BirdAnimation[] = [];
+
+    /**
+     * Balanced deck for picking bird types — each type is visited exactly
+     * once per cycle before reshuffling, so birds never cluster.
+     */
+    private birdDeck: BalancedDeck | null = null;
 
     /** Accumulated time (s) — drives twinkle/nebula/shooting-star animation. */
     private time: number = 0;
@@ -253,12 +306,13 @@ export class StarsScreen extends BaseScreen {
     }
 
     /**
-     * Starts the animation loop. Bird sprite frames are loaded first;
-     * the loop only starts once they are ready (or after a silent failure).
+     * Starts the animation loop. All bird types (PNG sprites + GIFs) are
+     * loaded/decoded first; the loop only starts once they are ready
+     * (or after a silent failure).
      */
     async start(): Promise<void> {
         this.disposed = false;
-        await this._loadBirdFrames();
+        await this._loadBirdAnimations();
 
         // Guard: the screen may have been disposed while loading.
         if (this.disposed) {
@@ -268,47 +322,105 @@ export class StarsScreen extends BaseScreen {
     }
 
     /**
-     * Loads bird sprite frames `assets/screens/stars/black-bird-1..7.png` via
-     * Image elements. Fails silently so a missing asset never crashes.
+     * Loads every bird type in parallel:
+     *   - PNG types load numbered frames via Image elements.
+     *   - GIF types are fetched and decoded frame-by-frame client-side
+     *     (see utils/gif.ts — a canvas cannot animate a raw GIF).
+     * Types that fail to load (missing asset, decode error) are skipped
+     * silently so the scene always keeps running.
      */
-    private _loadBirdFrames(): Promise<void> {
+    private async _loadBirdAnimations(): Promise<void> {
         const base = (window as any).__ASSETS_BASE_URI__ || '';
         // Trim ONE trailing slash from base — a naive replace(/\/+/g,'/')
         // would also collapse the `//` protocol in http:// URLs.
         const prefix = `${base.replace(/\/+$/, '')}/screens/stars/`;
 
-        const loads: Promise<void>[] = [];
-        for (let i = 1; i <= BIRD_FRAME_COUNT; i++) {
-            loads.push(new Promise<void>((resolve) => {
-                const img = new Image();
-                img.onload = () => {
-                    this.birdFrames[i - 1] = img;
-                    resolve();
-                };
-                img.onerror = () => {
-                    // Mark slot as failed; the bird simply won't draw that frame.
-                    this.birdFrames[i - 1] = null as unknown as HTMLImageElement;
-                    resolve();
-                };
-                img.src = `${prefix}black-bird-${i}.png`;
-            }));
+        const results = await Promise.allSettled(
+            BIRD_TYPES.map((def) => this._loadBirdType(prefix, def)),
+        );
+
+        this.birdAnimations = [];
+        for (const result of results) {
+            if (result.status === 'fulfilled' && result.value) {
+                this.birdAnimations.push(result.value);
+            }
         }
 
-        return Promise.all(loads).then(() => {
-            // Keep only successfully loaded frames.
-            this.birdFrames = this.birdFrames.filter((f) => f !== null);
-        });
+        // Balanced deck sized to whatever actually loaded, so `next()` always
+        // returns a valid index into `birdAnimations`.
+        this.birdDeck = new BalancedDeck(this.birdAnimations.length);
+    }
+
+    /** Loads one bird type; returns null when the asset can't be loaded. */
+    private async _loadBirdType(prefix: string, def: BirdTypeDef): Promise<BirdAnimation | null> {
+        try {
+            const frames: CanvasImageSource[] = [];
+            const delays: number[] = [];
+
+            if (def.isGif) {
+                const response = await fetch(`${prefix}${def.file}`);
+                if (!response.ok) {
+                    return null;
+                }
+                const gif = decodeGif(new Uint8Array(await response.arrayBuffer()));
+                if (!gif) {
+                    return null;
+                }
+                for (const frame of gif.frames) {
+                    frames.push(this._gifFrameToCanvas(gif.width, gif.height, frame.pixels));
+                    delays.push(frame.delayMs > 0 ? frame.delayMs : def.frameInterval);
+                }
+            } else {
+                const loads: Promise<void>[] = [];
+                for (let i = 1; i <= BIRD_PNG_FRAME_COUNT; i++) {
+                    loads.push(new Promise<void>((resolve) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            frames.push(img);
+                            resolve();
+                        };
+                        img.onerror = () => resolve();
+                        img.src = `${prefix}${def.file}-${i}.png`;
+                    }));
+                }
+                await Promise.all(loads);
+                delays.push(...Array.from({ length: frames.length }, () => def.frameInterval));
+            }
+
+            return frames.length > 0 ? { frames, delays, headOnLeft: def.headOnLeft } : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** Converts one decoded GIF frame buffer into a <canvas> texture. */
+    private _gifFrameToCanvas(
+        width: number,
+        height: number,
+        pixels: Uint8ClampedArray,
+    ): HTMLCanvasElement {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d')!;
+        const imageData = ctx.createImageData(width, height);
+        imageData.data.set(pixels);
+        ctx.putImageData(imageData, 0, 0);
+        return canvas;
     }
 
     /**
      * Builds the vertical gradient used as the night-sky background.
+     * Deep blue at the top, gently lighter toward the horizon — a clear
+     * night that is noticeably brighter than before but still reads as
+     * night, not twilight.
      */
     private _buildBackground(): void {
         const { width: w, height: h } = this.canvas;
         const grad = this.ctx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, '#0a0d24');
-        grad.addColorStop(0.5, '#131638');
-        grad.addColorStop(1, '#191c4e');
+        grad.addColorStop(0, '#10152e');
+        grad.addColorStop(0.5, '#1a2044');
+        grad.addColorStop(1, '#242c5c');
         this._skyGradient = grad;
     }
 
@@ -381,16 +493,23 @@ export class StarsScreen extends BaseScreen {
 
     /**
      * Spawns a bird entering from the left or right edge, flying straight
-     * across to the opposite side. Altitude is random in the upper sky.
-     * No-op when no sprite frames were loaded.
+     * across to the opposite side. The bird type is chosen randomly among
+     * the successfully loaded animations; altitude is random in the upper
+     * sky. No-op when no bird type loaded.
      */
     private _spawnBird(): void {
-        if (this.birdFrames.length === 0) {
+        if (this.birdDeck === null || this.birdAnimations.length === 0) {
             return;
         }
 
         const w = this.canvas.width;
         const h = this.canvas.height;
+
+        // Balanced random bird type — black, brown, cute or parrot. The deck
+        // guarantees every type appears exactly once per cycle, so a burst of
+        // the same bird can never happen.
+        const typeIndex = this.birdDeck.next();
+        const anim = this.birdAnimations[typeIndex];
 
         const dir = Math.random() > 0.5 ? 1 : -1;
         const speed = BIRD_SPEED_MIN + Math.random() * (BIRD_SPEED_MAX - BIRD_SPEED_MIN);
@@ -409,8 +528,10 @@ export class StarsScreen extends BaseScreen {
             size,
             life: 0,
             maxLife,
+            typeIndex,
             frameTimer: 0,
-            frameIndex: 0,
+            // Random start frame so birds of the same type don't flap in sync.
+            frameIndex: Math.floor(Math.random() * anim.frames.length),
         });
     }
 
@@ -513,10 +634,13 @@ export class StarsScreen extends BaseScreen {
             bird.life += frameDelta;
             bird.frameTimer += frameDelta;
 
-            // Cycle the sprite frames while flying.
-            if (bird.frameTimer >= BIRD_FRAME_INTERVAL) {
-                bird.frameTimer -= BIRD_FRAME_INTERVAL;
-                bird.frameIndex = (bird.frameIndex + 1) % this.birdFrames.length;
+            // Cycle the sprite frames while flying, at the bird type's own
+            // per-frame pace (GIF delays come from the decoded file).
+            const anim = this.birdAnimations[bird.typeIndex];
+            const frameDelay = anim.delays[bird.frameIndex] || BIRD_GIF_FALLBACK_INTERVAL;
+            if (bird.frameTimer >= frameDelay) {
+                bird.frameTimer = 0;
+                bird.frameIndex = (bird.frameIndex + 1) % anim.frames.length;
             }
 
             // Remove only when the bird has FULLY exited the opposite edge.
@@ -660,10 +784,11 @@ export class StarsScreen extends BaseScreen {
 
     /**
      * Draws one bird sprite at its current position, flipping horizontally
-     * when flying left so the animation always faces the movement direction.
+     * as needed so the bird's head always leads the movement direction.
      */
     private _drawBird(ctx: CanvasRenderingContext2D, bird: Bird): void {
-        const frame = this.birdFrames[bird.frameIndex];
+        const anim = this.birdAnimations[bird.typeIndex];
+        const frame = anim.frames[bird.frameIndex];
         if (!frame) {
             return;
         }
@@ -678,11 +803,12 @@ export class StarsScreen extends BaseScreen {
         ctx.shadowColor = 'transparent';
         ctx.translate(bird.x, bird.y);
 
-        // The sprite asset shows the bird's HEAD on the LEFT and TAIL on the
-        // RIGHT (facing left). So:
-        //   - Flying LEFT  (vx < 0): sprite already faces left → no flip.
-        //   - Flying RIGHT (vx > 0): flip horizontally so the head leads.
-        if (bird.vx > 0) {
+        // The bird sprites do NOT all face the same way in their source
+        // images: black/brown have the HEAD on the LEFT, cute/parrot on the
+        // RIGHT. Flip horizontally exactly when the head would otherwise
+        // trail the movement direction, so it always leads.
+        const needsFlip = bird.vx > 0 === anim.headOnLeft;
+        if (needsFlip) {
             ctx.scale(-1, 1);
         }
         ctx.imageSmoothingEnabled = true;
@@ -702,7 +828,7 @@ export class StarsScreen extends BaseScreen {
         if (this._skyGradient) {
             ctx.fillStyle = this._skyGradient;
         } else {
-            ctx.fillStyle = '#0a0d24';
+            ctx.fillStyle = '#10152e';
         }
         ctx.fillRect(0, 0, w, h);
 
@@ -821,7 +947,8 @@ export class StarsScreen extends BaseScreen {
         this.tinyStars = [];
         this.meteors = [];
         this.birds = [];
-        this.birdFrames = [];
+        this.birdAnimations = [];
+        this.birdDeck = null;
         this._skyGradient = null;
     }
 }

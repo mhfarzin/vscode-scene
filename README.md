@@ -2,11 +2,11 @@
 
 [![Install from VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Install-blue?logo=visualstudiocode)](https://marketplace.visualstudio.com/items?itemName=mh-farzin.vscode-scene)
 
-Bring beautiful animated scenes to your VS Code Explorer sidebar.
+Want to make your VS Code feel more lively and relaxing? **VS Code Scene** adds beautiful animated scenes directly to your **Explorer sidebar** — a fun, aesthetic touch that turns a plain editor into a cozy, ambient workspace.
 
-Transform your editor into a relaxing, living workspace with smooth animated scenes. Watch twinkling stars drift across a peaceful night sky, enjoy colorful airplanes gliding through soft clouds, or relax with cute cartoon fish swimming in a bubbling aquarium—all without leaving VS Code.
+Watch twinkling stars drift across a peaceful night sky, enjoy colorful airplanes gliding through soft clouds, or relax with cute cartoon fish swimming in a bubbling aquarium — a lightweight animated background for coding, all without leaving VS Code.
 
-Whether you're coding, taking a short break, or simply want a more enjoyable workspace, VS Code Scene adds subtle motion to your Explorer sidebar.
+Whether you're coding, taking a short break, or simply want to personalize your VS Code environment, Scene adds subtle motion to your Explorer sidebar.
 
 ---
 

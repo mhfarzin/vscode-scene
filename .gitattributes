@@ -1,0 +1,8 @@
+# Normalize line endings to LF in the repository, for every platform.
+# - Windows checkout: CRLF (native)
+# - Linux/macOS checkout: LF
+# Binary files (images, GIFs) are auto-detected and left untouched.
+* text=auto
+
+# Explicitly force CRLF only where Windows tooling truly requires it.
+*.bat text eol=crlf

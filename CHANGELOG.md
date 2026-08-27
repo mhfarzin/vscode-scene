@@ -4,6 +4,33 @@ All notable changes to the "vscode-scene" extension will be documented in this f
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [1.1.0] - 2026-08-27
+
+### Added
+- **Random bird types in the Stars scene** — the night sky now features **4
+  animated bird types**: the classic black bird plus 3 new cartoon birds
+  (brown, cute, parrot), each appearing at random on every flight.
+- **Client-side GIF decoding** — a new dependency-free GIF decoder
+  (`src/webview/utils/gif.ts`) plays animated GIFs frame-by-frame on the
+  canvas, so the new birds flap their wings exactly as authored. Previously
+  `drawImage` could only ever show a GIF's first frame, which is why the
+  scene used numbered PNG frames before.
+
+### Changed
+- **Balanced bird selection** — bird types are now drawn from a balanced
+  random deck (`BalancedDeck`), so each type appears exactly once per cycle
+  and a burst of the same bird can never happen.
+- **Brighter night sky** — the Stars background gradient is noticeably
+  lighter (still unmistakably a night sky, not twilight).
+- **Improved Marketplace discoverability** — richer package description,
+  expanded keywords (`sidebar`, `explorer`, `relaxing`, `background`,
+  `aesthetic`, …), and a scenario-based README intro.
+
+### Fixed
+- **Bird head direction** — the cute and parrot sprites face right in their
+  source images; each type now carries a `headOnLeft` flag so every bird
+  always flies head-first in both directions.
+
 ## [1.0.0] - First stable release
 
 ### Added
