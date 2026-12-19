@@ -26,19 +26,19 @@ ext install mh-farzin.vscode-scene
 
 ### ✈️ SkyPilot
 
-![SkyPilot Demo](https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/sky-pilot.gif)
+<img src="https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/sky-pilot.gif" alt="SkyPilot Demo" width="400" />
 
 ### 🐠 Aquarium
 
-![Aquarium Demo](https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/aquarium.gif)
+<img src="https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/aquarium.gif" alt="Aquarium Demo" width="400" />
 
 ### 🌟 Stars
 
-![Stars Demo](https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/stars.gif)
+<img src="https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/stars.gif" alt="Stars Demo" width="400" />
 
 ### 🕰️ Clock
 
-![Clock Demo](https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/clock.gif)
+<img src="https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/clock.gif" alt="Clock Demo" width="400" />
 
 ---
 
