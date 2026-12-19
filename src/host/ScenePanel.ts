@@ -46,6 +46,9 @@ export class SceneViewProvider implements vscode.WebviewViewProvider {
     /** Root URI of the extension directory. */
     private _extensionUri: vscode.Uri;
 
+    /** Timestamp (ms) when this extension session started. */
+    private readonly _sessionStartedAt: number = Date.now();
+
     constructor(extensionUri: vscode.Uri) {
         this._extensionUri = extensionUri;
     }
@@ -74,12 +77,15 @@ export class SceneViewProvider implements vscode.WebviewViewProvider {
         };
 
         // Listen for changes to the selected scene setting and push the new
-        // value to the webview so it can switch scenes live.
+        // value to the webview so it can switch scenes live. Clock language
+        // changes reload the webview HTML so the new language takes effect.
         this._settingsListener = vscode.workspace.onDidChangeConfiguration((e) => {
-            if (!e.affectsConfiguration('vscode-scene.screen')) {
-                return;
+            if (e.affectsConfiguration('vscode-scene.screen')) {
+                this._postSceneType();
             }
-            this._postSceneType();
+            if (e.affectsConfiguration('vscode-scene.clockLanguage') && this._view) {
+                this._view.webview.html = this._getHtmlForWebview(this._view.webview);
+            }
         });
         webviewView.onDidDispose(() => {
             this._settingsListener?.dispose();
@@ -171,6 +177,12 @@ export class SceneViewProvider implements vscode.WebviewViewProvider {
         // as a global so panel.ts can pick the right scene at startup.
         const safeType = this._getSceneType();
 
+        // Clock language setting — exposed to the clock screen as a global.
+        const clockLanguage = vscode.workspace
+            .getConfiguration('vscode-scene')
+            .get<string>('clockLanguage', 'en-US');
+        const safeClockLanguage = JSON.stringify(String(clockLanguage)).replace(/</g, '\\u003c');
+
         // CSP:
         // - default-src 'none'                    → block everything not listed
         // - style-src  cspSource 'nonce-…'        → inline <style> + extension CSS
@@ -210,10 +222,12 @@ export class SceneViewProvider implements vscode.WebviewViewProvider {
             <div class="container">
                 <canvas id="canvas"></canvas>
             </div>
-            <!-- 1) Expose assets folder URI + selected scene type -->
+            <!-- 1) Expose assets folder URI + selected scene type + clock language + session start -->
             <script nonce="${nonce}">
                 window.__ASSETS_BASE_URI__ = "${assetsUri}";
                 window.__SCREEN_TYPE__ = "${safeType}";
+                window.__CLOCK_LANGUAGE__ = ${safeClockLanguage};
+                window.__SESSION_STARTED_AT__ = ${this._sessionStartedAt};
             </script>
             <!-- 2) Load the client-side panel script -->
             <script nonce="${nonce}" src="${scriptUri}"></script>

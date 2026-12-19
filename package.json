@@ -1,7 +1,7 @@
 {
   "name": "vscode-scene",
   "displayName": "VS Code Scene",
-  "description": "Animated & relaxing scenes for your VS Code Explorer sidebar: twinkling stars, cute airplanes, cozy aquarium. Ambient animated backgrounds to make VS Code prettier.",
+  "description": "Animated & relaxing scenes for your VS Code Explorer sidebar: twinkling stars, cute airplanes, cozy aquarium, and an elegant clock. Ambient animated backgrounds to make VS Code prettier.",
   "publisher": "mh-farzin",
   "version": "1.1.0",
   "license": "MIT",
@@ -22,6 +22,7 @@
     "airplane",
     "aquarium",
     "fish",
+    "clock",
     "cozy",
     "aesthetic",
     "fun",
@@ -51,17 +52,53 @@
           "enum": [
             "sky-pilot",
             "aquarium",
-            "stars"
+            "stars",
+            "clock"
           ],
           "description": "The scene to display.",
           "scope": "window",
-          "default": "sky-pilot"
+          "default": "sky-pilot",
+          "order": 1
         },
         "vscode-scene.enabled": {
           "type": "boolean",
           "description": "Whether the scene view is shown in the Explorer.",
           "scope": "window",
-          "default": true
+          "default": true,
+          "order": 2
+        },
+        "vscode-scene.clockLanguage": {
+          "type": "string",
+          "enum": [
+            "en-US",
+            "fa-IR",
+            "ar-SA",
+            "de-DE",
+            "fr-FR",
+            "es-ES",
+            "tr-TR",
+            "ru-RU",
+            "hi-IN",
+            "ja-JP",
+            "zh-CN"
+          ],
+          "enumDescriptions": [
+            "English (United States)",
+            "فارسی (ایران)",
+            "العربية (السعودية)",
+            "Deutsch (Deutschland)",
+            "Français (France)",
+            "Español (España)",
+            "Türkçe (Türkiye)",
+            "Русский (Россия)",
+            "हिन्दी (भारत)",
+            "日本語 (日本)",
+            "中文 (简体)"
+          ],
+          "description": "Language used for the Clock scene's month and day.",
+          "scope": "window",
+          "default": "en-US",
+          "order": 3
         }
       }
     },

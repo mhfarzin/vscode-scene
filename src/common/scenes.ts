@@ -32,6 +32,9 @@ export enum ScreenType {
 
     /** Fish tank: cute cartoon fish swimming in a bubbling aquarium (Canvas2D). */
     Aquarium = 'aquarium',
+
+    /** Clean analog clock with a localized date (Canvas2D). */
+    Clock = 'clock',
 }
 
 /** All scene types, in the order shown in the QuickPick picker. */
@@ -39,6 +42,7 @@ export const SCENE_TYPES: readonly ScreenType[] = [
     ScreenType.SkyPilot,
     ScreenType.Aquarium,
     ScreenType.Stars,
+    ScreenType.Clock,
 ];
 
 /** Default scene used when the setting is missing or invalid. */

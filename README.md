@@ -4,7 +4,7 @@
 
 Want to make your VS Code feel more lively and relaxing? **VS Code Scene** adds beautiful animated scenes directly to your **Explorer sidebar** — a fun, aesthetic touch that turns a plain editor into a cozy, ambient workspace.
 
-Watch twinkling stars drift across a peaceful night sky, enjoy colorful airplanes gliding through soft clouds, or relax with cute cartoon fish swimming in a bubbling aquarium — a lightweight animated background for coding, all without leaving VS Code.
+Watch twinkling stars drift across a peaceful night sky, enjoy colorful airplanes gliding through soft clouds, relax with cute cartoon fish swimming in a bubbling aquarium, or keep time with an elegant analog clock — a lightweight animated background for coding, all without leaving VS Code.
 
 Whether you're coding, taking a short break, or simply want to personalize your VS Code environment, Scene adds subtle motion to your Explorer sidebar.
 
@@ -52,6 +52,10 @@ A pure Canvas2D fish tank featuring **6 cartoon fish** (one of each sprite type)
 
 A pure Canvas2D animated starfield featuring **115 twinkling stars** (90 tiny background stars + 25 vivid five-pointed stars) that slowly drift upward, each with its own unique brightness pattern.
 
+### 🕰️ Clock
+
+A warm **lemon & coffee** Canvas2D analog clock set against a soft pink wall background. It features a cream dial with a thicker golden rim, brown serif numerals, tapered hour/minute hands, a slim tapered second hand, and a Seiko-style twin date window inside the dial showing the localized month + day (English by default, with a language dropdown in settings). A small icon-only clock button in the top-left corner opens a popover with the time spent working in VS Code in `HH:MM:SS` format since the session opened. The clock size can be tuned from the `CLOCK_SCALE` constant in `ClockScreen.ts`.
+
 ---
 
 ## 🖱️ How to Use
@@ -66,7 +70,7 @@ You can also use the Command Palette (`Ctrl+Shift+P`), or click the **color-whee
 |---|---|
 | **VS Code Scene: Start** | Opens the Explorer and displays the Scene panel |
 | **VS Code Scene: Stop** | Closes the Explorer sidebar and hides the Scene |
-| **VS Code Scene: Select Scene** | Opens a picker to switch the active scene (Stars, Sky Pilot, Aquarium) |
+| **VS Code Scene: Select Scene** | Opens a picker to switch the active scene (Stars, Sky Pilot, Aquarium, Clock) |
 | *(status-bar icon)* | Click the 🎨 color-wheel in the bottom bar for the same scene picker |
 
 ---
@@ -77,8 +81,9 @@ This extension contributes the following settings:
 
 | Setting | Description | Default |
 |---|---|---|
-| `vscode-scene.screen` | Select the scene to display (`stars`, `sky-pilot`, or `aquarium`) | `sky-pilot` |
+| `vscode-scene.screen` | Select the scene to display (`stars`, `sky-pilot`, `aquarium`, or `clock`) | `sky-pilot` |
 | `vscode-scene.enabled` | Whether the Scene view is shown in the Explorer | `true` |
+| `vscode-scene.clockLanguage` | Language for the Clock scene's month and day (`en-US`, `fa-IR`, `ar-SA`, `de-DE`, `fr-FR`, `es-ES`, `tr-TR`, `ru-RU`, `hi-IN`, `ja-JP`, `zh-CN`) | `en-US` |
 
 Change the active scene from **Settings → Extensions → Scene**. The animation updates instantly—no reload required.
 

@@ -14,6 +14,7 @@ import { ScreenConfig, BaseScreen } from './BaseScreen';
 import { StarsScreen } from './StarsScreen';
 import { SkyPilotScreen } from './SkyPilotScreen';
 import { AquariumScreen } from './AquariumScreen';
+import { ClockScreen } from './ClockScreen';
 
 /**
  * Creates a screen instance for the given configuration.
@@ -35,6 +36,9 @@ export function createScreen(
 
         case ScreenType.Aquarium:
             return new AquariumScreen(canvas, config);
+
+        case ScreenType.Clock:
+            return new ClockScreen(canvas, config);
 
         // Unknown type → fall back to the default Stars screen.
         default:

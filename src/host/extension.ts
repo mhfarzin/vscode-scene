@@ -100,6 +100,7 @@ export function activate(context: vscode.ExtensionContext) {
             'sky-pilot': 'Sky Pilot',
             'aquarium': 'Aquarium',
             'stars': 'Stars',
+            'clock': 'Clock',
         };
 
         // Build the list from the single source of truth (SCENE_TYPES).

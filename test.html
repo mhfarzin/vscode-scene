@@ -29,15 +29,22 @@
         <canvas id="canvas"></canvas>
     </div>
     <script>
-        // ===== Reads the screen from the query string: ?screen=stars | ?screen=sky-pilot | ?screen=aquarium =====
+        // ===== Reads the screen from the query string: ?screen=stars | ?screen=sky-pilot | ?screen=aquarium | ?screen=clock =====
+        // Optional clock testing params: ?language=fa-IR & ?elapsed=83 (minutes worked)
         (function () {
             const params = new URLSearchParams(window.location.search);
             // Default matches the extension's default: sky-pilot.
             const screen = params.get('screen') || 'sky-pilot';
 
-            // Valid types (mirrors src/host/ScenePanel.ts VALID_SCENE_TYPES)
-            const valid = ['stars', 'sky-pilot', 'aquarium'];
+            // Valid types (mirrors SCENE_TYPES in src/common/scenes.ts)
+            const valid = ['stars', 'sky-pilot', 'aquarium', 'clock'];
             window.__SCREEN_TYPE__ = valid.includes(screen) ? screen : 'sky-pilot';
+
+            // Clock language (mirrors the host-injected __CLOCK_LANGUAGE__).
+            window.__CLOCK_LANGUAGE__ = params.get('language') || 'en-US';
+
+            // Session start timestamp (mirrors the host-injected __SESSION_STARTED_AT__).
+            window.__SESSION_STARTED_AT__ = Date.now() - (Number(params.get('elapsed')) || 0) * 60000;
 
             // Assets folder — used by screens that load images (owl, planes).
             // './assets/' works for both file:// and http:// serving.
