@@ -36,6 +36,10 @@ ext install mh-farzin.vscode-scene
 
 ![Stars Demo](https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/stars.gif)
 
+### 🕰️ Clock
+
+![Clock Demo](https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/clock.gif)
+
 ---
 
 ## ✨ Features
