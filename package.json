@@ -3,7 +3,7 @@
   "displayName": "VS Code Scene",
   "description": "Animated & relaxing scenes for your VS Code Explorer sidebar: twinkling stars, cute airplanes, cozy aquarium, and an elegant clock. Ambient animated backgrounds to make VS Code prettier.",
   "publisher": "mh-farzin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "MIT",
   "icon": "assets/icons/icon.png",
   "keywords": [
