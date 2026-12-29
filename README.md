@@ -4,7 +4,7 @@
 
 Want to make your VS Code feel more lively and relaxing? **VS Code Scene** adds beautiful animated scenes directly to your **Explorer sidebar** — a fun, aesthetic touch that turns a plain editor into a cozy, ambient workspace.
 
-Watch twinkling stars drift across a peaceful night sky, enjoy colorful airplanes gliding through soft clouds, or relax with cute cartoon fish swimming in a bubbling aquarium — a lightweight animated background for coding, all without leaving VS Code.
+Watch twinkling stars drift across a peaceful night sky, enjoy colorful airplanes gliding through soft clouds, relax with cute cartoon fish swimming in a bubbling aquarium, or watch cars cruise along a scenic highway — a lightweight animated background for coding, all without leaving VS Code.
 
 Whether you're coding, taking a short break, or simply want to personalize your VS Code environment, Scene adds subtle motion to your Explorer sidebar.
 
@@ -44,6 +44,10 @@ ext install mh-farzin.vscode-scene
 
 A pure Canvas2D sky scene featuring **procedurally generated drifting clouds** and **colorful airplanes** (Blue, Green, Red, and Yellow) flying smoothly across the screen with spinning propellers.
 
+### 🚗 Road
+
+A pure Canvas2D highway scene with a landscape road background and **29 cartoon vehicles** (cars, taxis, vans, buses, trucks, and more) taking turns on the road — at most one or two cars at a time, so the road stays calm. The background scales to cover the view, and every car has **animated rolling wheels**, gentle speed variation, passing slowdowns, a subtle suspension bob, rear-wheel dust, and exhaust smoke.
+
 ### 🐠 Aquarium
 
 A pure Canvas2D fish tank featuring **6 cartoon fish** (one of each sprite type) swimming around with **animated wagging tails**, bubbles blown from each fish's mouth, a tiled background, and gentle shimmering caustics.
@@ -66,7 +70,7 @@ You can also use the Command Palette (`Ctrl+Shift+P`), or click the **color-whee
 |---|---|
 | **VS Code Scene: Start** | Opens the Explorer and displays the Scene panel |
 | **VS Code Scene: Stop** | Closes the Explorer sidebar and hides the Scene |
-| **VS Code Scene: Select Scene** | Opens a picker to switch the active scene (Stars, Sky Pilot, Aquarium) |
+| **VS Code Scene: Select Scene** | Opens a picker to switch the active scene (Stars, Sky Pilot, Aquarium, Road) |
 | *(status-bar icon)* | Click the 🎨 color-wheel in the bottom bar for the same scene picker |
 
 ---
@@ -77,7 +81,7 @@ This extension contributes the following settings:
 
 | Setting | Description | Default |
 |---|---|---|
-| `vscode-scene.screen` | Select the scene to display (`stars`, `sky-pilot`, or `aquarium`) | `sky-pilot` |
+| `vscode-scene.screen` | Select the scene to display (`stars`, `sky-pilot`, `aquarium`, or `road`) | `sky-pilot` |
 | `vscode-scene.enabled` | Whether the Scene view is shown in the Explorer | `true` |
 
 Change the active scene from **Settings → Extensions → Scene**. The animation updates instantly—no reload required.
@@ -118,6 +122,7 @@ This extension uses assets from the following creators:
 
 * **Game Assets & UI Elements:** Created by [Kenney](https://kenney.nl)
 * **Graphics & Icons:** Designed by [Freepik](https://www.freepik.com)
+* **Road Scene:** Created by [Vecteezy](https://www.vecteezy.com)
 
 ---
 

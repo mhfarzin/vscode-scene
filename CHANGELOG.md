@@ -4,6 +4,16 @@ All notable changes to the "vscode-scene" extension will be documented in this f
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [Unreleased]
+
+### Added
+- **New Road scene** — a scenic highway background with 29 cartoon vehicles
+  (cars, taxis, vans, buses, trucks, and more) taking turns in both lanes,
+  with at most one or two cars on the road at once. Vehicles enter and exit
+  smoothly, cycle through a no-repeat shuffled deck, and feature animated
+  rolling wheels, gentle speed variation, passing slowdowns, suspension bob,
+  rear-wheel dust, exhaust smoke, and soft ground shadows.
+
 ## [1.1.0] - 2026-08-27
 
 ### Added
