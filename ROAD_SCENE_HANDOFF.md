@@ -1,0 +1,159 @@
+# Road Scene — Handoff Notes
+
+Branch: `feat/road-scene`
+Base commit: `19c914d feat(star): add some bird to star scene`
+
+This document summarizes the Road scene work and what is left to do when
+continuing on another machine.
+
+## Commits on this branch
+
+- `b3f0d97` — `feat(road): add animated highway scene with cartoon vehicles`
+- `59af6b6` — `feat(road): crisp vector sprites and richer ambient effects`
+- A follow-up docs commit adds this file.
+
+## What was implemented
+
+### New scene: `road`
+
+- Added `ScreenType.Road = 'road'` in `src/common/scenes.ts`.
+- Registered the screen in `src/webview/screens/ScreenFactory.ts`.
+- Added `src/webview/screens/RoadScreen.ts` (pure Canvas2D, no new deps).
+- Added `"road"` to the `vscode-scene.screen` enum in `package.json` and
+  `Road` to the QuickPick labels in `src/host/extension.ts`.
+- Updated `test.html` (`?screen=road`), unit test assertions in
+  `src/test/extension.test.ts`, `README.md`, and `CHANGELOG.md`.
+
+### Traffic behavior
+
+- Landscape highway background: `assets/screens/road/background.jpg`
+  (1920×480, scaled with cover-fit, centered).
+- Source sprites: 29 cartoon vehicles in `assets/screens/road/car-1.png`
+  through `car-29.png`. The tracked excavator was removed.
+- At most **2 active cars** at a time, one per lane, so cars never collide.
+  Both lanes allow opposite travel directions:
+  - upper lane: left-moving (sprite flipped), farther/smaller
+  - lower lane: right-moving, nearer/larger
+- A shuffled no-repeat deck cycles through all 29 vehicles, with random
+  spawn delays (1.6–3.8s while a slot is free).
+- Each lane uses one uniform `spriteScale` for all cars so relative vehicle
+  sizes match the source artwork (compact cars stay low, trucks/buses tall):
+  - upper: `groundY = 389.5`, `spriteScale = 0.1123`
+  - lower: `groundY = 433`, `spriteScale = 0.1685`
+  - These values assume the current high-resolution PNG assets.
+
+### Motion & effects
+
+- **Rolling wheels**: wheel metadata (`CAR_WHEEL_SPECS`) is stored as
+  normalized fractions of sprite width/height. Each wheel is redrawn as
+  dark tire + light hub + rotating spokes. Rotation angle is derived from
+  `distance / radius` so wheel spin matches travel speed.
+- **Speed variation**: each car's speed oscillates ±9% with a random
+  4.2–7.8s period and smooth response (`SPEED_RESPONSE_MS = 340`).
+- **Passing slowdown**: when two cars are within `MEET_DISTANCE_BG = 150`
+  background px horizontally, both ease down to `MEET_SLOW_FACTOR = 0.55`
+  and recover smoothly after passing.
+- **Brake lights**: a soft red glow appears at the rear of a car while it
+  is slowing for a pass.
+- **Suspension bob**: very subtle, slow vertical bob (0.0045 rad/ms,
+  0.16–0.34 * layout.scale px amplitude) plus a soft ground shadow ellipse.
+- **Dust & smoke**: small rear-wheel dust particles (rear-most wheel, plus
+  close dual rear axles) and tiny exhaust smoke puffs from the rear.
+- **Sky life**: 3 soft translucent drifting clouds and occasional small
+  flapping birds crossing the sky.
+
+### Asset extraction (cars)
+
+Source files (from the user's machine, not in repo):
+
+- `/home/farzin/Downloads/vecteezy_transportation-related-vector-icon-flat-style_2103525/Transportation_set-04.eps`
+- `/home/farzin/Downloads/vecteezy_transportation-related-vector-icon-flat-style_2103525/Transportation_set-04_generated.jpg`
+
+The current sprites were re-extracted from the **vector EPS** for cleaner
+edges:
+
+1. Rendered the EPS with Ghostscript at 144 DPI (`-sDEVICE=pngalpha`,
+   `-dEPSCrop`, graphics/text alpha bits 4) → 7310×2312 raster.
+2. Located the 3×10 icon grid and skipped row 2 / column 10 (the excavator).
+3. Flood-filled the white background from cell borders, then alpha-matted
+   boundary pixels against the nearest interior foreground color.
+4. Resized each sprite to 0.5× the EPS crop dimensions (`~250px` wide) and
+   saved as transparent PNG.
+5. Re-measured all wheel centers/radii from the new sprites and normalized
+   them to fractions of sprite dimensions (`CAR_WHEEL_SPECS`).
+
+Background source:
+
+- `/home/farzin/Downloads/vecteezy_horizontal-or-landscape-view-straight-asphalt-highway-road_89892842/vecteezy_horizontal-or-landscape-view-straight-asphalt-highway-road_89892842.jpg`
+
+Saved as `assets/screens/road/background.jpg` (quality 95).
+
+## How to continue on another machine
+
+```bash
+git clone <repo-url>
+cd vscode-scene
+git checkout feat/road-scene
+npm ci
+```
+
+Build / check commands:
+
+```bash
+npx tsc -p . --noEmit
+npx webpack
+npx eslint src
+```
+
+Important: this repo ignores `scripts/`, and `scripts/clean-dist.mjs` and
+`scripts/serve-test.mjs` are not present in the checkout. Because of that:
+
+- `npm run compile` / `npm run watch` may fail at the `clean-dist.mjs` step;
+  use `npx webpack` (or recreate those scripts).
+- `npm run serve:test` is unavailable; use any static server from the repo
+  root, for example a no-cache Python server, and open:
+  `http://127.0.0.1:4173/test.html?screen=road`
+- `test.html` loads `dist/panel.js?v=5`. Bump the query version when testing
+  if a browser/profile has cached an old bundle.
+
+`npm test` runs via `vscode-test` and may need to download VS Code on a new
+machine.
+
+Note: `AGENTS.md` exists locally but was intentionally left untracked (it
+was already untracked before this branch work).
+
+## Tuning knobs (all in `RoadScreen.ts`)
+
+- `MAX_ACTIVE_CARS`, `SPAWN_DELAY_MIN/MAX`, `INITIAL_SPAWN_DELAY`
+- `SPEED_VARIATION_AMPLITUDE`, `SPEED_VARIATION_PERIOD_MIN/MAX`
+- `MEET_DISTANCE_BG`, `MEET_SLOW_FACTOR`, `SPEED_RESPONSE_MS`
+- `DUST_EMIT_INTERVAL`, `SMOKE_INTERVAL_MIN/MAX`, `MAX_PARTICLES`
+- `MAX_CLOUDS`, `CLOUD_DRIFT_MIN/MAX`
+- `MAX_BIRDS`, `INITIAL_BIRD_DELAY`, `BIRD_SPAWN_DELAY_MIN/MAX`
+- `LANES.{upper,lower}.{groundY,spriteScale,speedBgPxPerMs}`
+- `CAR_WHEEL_SPECS` (normalized wheel positions/radii per sprite index)
+- `TRACK_HALF_WIDTH_BG` (off-screen entry/exit margin)
+
+If sprite assets are replaced or resized, re-check `spriteScale` and
+`CAR_WHEEL_SPECS`.
+
+## Remaining work / ideas
+
+- Verify the Road scene inside the real VS Code Webview (not only
+  `test.html`), including live-switching away/back and sidebar resizing.
+- Visually verify wheel overlay alignment on all 29 sprites (especially the
+  large-wheel pickup/SUV/buggy and multi-axle trucks/car carrier).
+- Add automated checks if desired: asset existence/count, `SCENE_TYPES`
+  sync with `package.json`, and maybe a canvas snapshot test.
+- Optional polish ideas not implemented yet:
+  - wind-blown leaves or swaying roadside grass;
+  - subtle headlight beam/glow when passing;
+  - weather variants or time-of-day tint;
+  - tunable settings for traffic density / effects;
+  - recreate the missing `scripts/clean-dist.mjs` and
+    `scripts/serve-test.mjs` so the documented npm scripts work.
+- Confirm Vecteezy license attribution requirements for the downloaded
+  assets and add any required credit file if needed (`README.md` currently
+  has a generic Vecteezy credit line).
+- Decide whether to merge `feat/road-scene` into `master` and bump the
+  extension version / changelog release section when ready.
