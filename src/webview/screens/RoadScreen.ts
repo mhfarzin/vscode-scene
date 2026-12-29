@@ -26,6 +26,11 @@
  *     cars feel planted on the road.
  *   - Small dust puffs kick up behind the rear wheels and tiny exhaust
  *     smoke puffs rise from the back of each car.
+ *   - Brake lights glow softly at the rear when a car slows down.
+ *
+ * Sky life:
+ *   - A few soft translucent clouds drift slowly across the upper sky.
+ *   - Small flapping birds occasionally cross the sky in either direction.
  *
  * Timing rules (per AGENTS.md):
  *   - No setTimeout / setInterval. Movement, spawning, and particles are
@@ -107,7 +112,7 @@ const MEET_SLOW_FACTOR = 0.55;
 const SPEED_RESPONSE_MS = 340;
 
 /** Interval (ms) between rear-wheel dust puffs while moving. */
-const DUST_EMIT_INTERVAL = 110;
+const DUST_EMIT_INTERVAL = 125;
 
 /** Min delay (ms) between exhaust smoke puffs. */
 const SMOKE_INTERVAL_MIN = 260;
@@ -117,6 +122,27 @@ const SMOKE_INTERVAL_MAX = 520;
 
 /** Hard cap on simultaneous dust/smoke particles. */
 const MAX_PARTICLES = 90;
+
+/** Number of soft sky clouds drifting across the upper sky. */
+const MAX_CLOUDS = 3;
+
+/** Min cloud drift speed (background px/ms). */
+const CLOUD_DRIFT_MIN = 0.004;
+
+/** Max cloud drift speed (background px/ms). */
+const CLOUD_DRIFT_MAX = 0.009;
+
+/** Maximum simultaneous birds in the sky. */
+const MAX_BIRDS = 2;
+
+/** Delay (ms) before the first bird appears. */
+const INITIAL_BIRD_DELAY = 2200;
+
+/** Min delay (ms) between bird spawns. */
+const BIRD_SPAWN_DELAY_MIN = 7000;
+
+/** Max delay (ms) between bird spawns. */
+const BIRD_SPAWN_DELAY_MAX = 14000;
 
 /** Wheel overlay colors (matching the flat-icon sprites). */
 const WHEEL_TIRE_COLOR = '#404858';
@@ -164,63 +190,63 @@ const LANES: Record<Lane, LaneConfig> = {
     upper: {
         direction: -1,
         groundY: 389.5,
-        spriteScale: 0.21,
+        spriteScale: 0.1123,
         speedBgPxPerMs: 0.06,
     },
     lower: {
         direction: 1,
         groundY: 433,
-        spriteScale: 0.315,
+        spriteScale: 0.1685,
         speedBgPxPerMs: 0.075,
     },
 };
 
-/** A wheel location/radius measured from a car sprite (sprite pixels). */
+/** A wheel location/radius normalized to the car sprite's dimensions. */
 interface WheelSpec {
-    /** Wheel center X in sprite pixels. */
+    /** Wheel center X as a fraction of sprite width (0..1). */
     x: number;
-    /** Wheel center Y in sprite pixels. */
+    /** Wheel center Y as a fraction of sprite height (0..1). */
     y: number;
-    /** Outer tire radius in sprite pixels. */
+    /** Outer tire radius as a fraction of sprite width. */
     r: number;
-    /** Light hub radius in sprite pixels. */
+    /** Light hub radius as a fraction of sprite width. */
     hub: number;
 }
 
 /**
  * Wheel metadata for every car sprite, indexed by `car-N.png` position.
- * Measured from the asset alpha/color data.
+ * Normalized fractions measured from the asset alpha/color data.
  */
 const CAR_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
-    [{ x: 25, y: 39.5, r: 14, hub: 4.5 }, { x: 110, y: 39.5, r: 14, hub: 4.5 }],
-    [{ x: 23.5, y: 53.5, r: 14, hub: 4 }, { x: 112.5, y: 53.5, r: 14, hub: 4 }],
-    [{ x: 23, y: 54.5, r: 14, hub: 4.5 }, { x: 112.5, y: 54.5, r: 14, hub: 4 }],
-    [{ x: 22.5, y: 67.5, r: 13, hub: 4 }, { x: 107.5, y: 67.5, r: 13, hub: 4 }],
-    [{ x: 23, y: 53.5, r: 14, hub: 4.5 }, { x: 112.5, y: 53.5, r: 14, hub: 4 }],
-    [{ x: 23.5, y: 53.5, r: 14, hub: 4 }, { x: 113, y: 53.5, r: 14, hub: 4.5 }],
-    [{ x: 23.5, y: 63, r: 13.5, hub: 4.5 }, { x: 108.5, y: 63.5, r: 13, hub: 4 }],
-    [{ x: 24.5, y: 51.5, r: 14, hub: 4 }, { x: 114, y: 51.5, r: 14, hub: 4.5 }],
-    [{ x: 22.5, y: 53.5, r: 14, hub: 4 }, { x: 111.5, y: 53.5, r: 14, hub: 4 }],
-    [{ x: 23.5, y: 62, r: 13.5, hub: 4.5 }, { x: 108.5, y: 62, r: 13.5, hub: 4.5 }],
-    [{ x: 26.5, y: 79.5, r: 14, hub: 4 }, { x: 111, y: 79.5, r: 14, hub: 4.5 }],
-    [{ x: 33.5, y: 72, r: 13.5, hub: 4.5 }, { x: 113.5, y: 72, r: 13.5, hub: 4.5 }],
-    [{ x: 18, y: 74.5, r: 13, hub: 4.5 }, { x: 107.5, y: 74.5, r: 13, hub: 4 }],
-    [{ x: 27, y: 71.5, r: 20, hub: 9 }, { x: 101, y: 71.5, r: 20, hub: 9 }],
-    [{ x: 23, y: 55, r: 13.5, hub: 4.5 }, { x: 112.5, y: 55, r: 13.5, hub: 4.5 }],
-    [{ x: 24.5, y: 56.5, r: 13, hub: 4 }, { x: 107.5, y: 56.5, r: 13, hub: 4 }],
-    [{ x: 24.5, y: 85.5, r: 14, hub: 4 }, { x: 51, y: 85.5, r: 14, hub: 4.5 }, { x: 113.5, y: 85.5, r: 14, hub: 4 }],
-    [{ x: 23.5, y: 112, r: 13.5, hub: 4.5 }, { x: 113, y: 112, r: 13.5, hub: 4.5 }],
-    [{ x: 23.5, y: 87, r: 13.5, hub: 4.5 }, { x: 112.5, y: 86.5, r: 14, hub: 4 }],
-    [{ x: 22, y: 86.5, r: 13, hub: 4.5 }, { x: 111.5, y: 86.5, r: 13, hub: 4 }],
-    [{ x: 26, y: 77.5, r: 14, hub: 4.5 }, { x: 101.5, y: 78, r: 13.5, hub: 4.5 }],
-    [{ x: 20.5, y: 109.5, r: 9, hub: 2 }, { x: 42.5, y: 109.5, r: 9, hub: 2 }, { x: 85.5, y: 109.5, r: 9, hub: 2 }, { x: 121, y: 109.5, r: 9, hub: 2 }],
-    [{ x: 22.5, y: 83, r: 13.5, hub: 4.5 }, { x: 111.5, y: 83, r: 13.5, hub: 4.5 }],
-    [{ x: 34, y: 86.5, r: 13, hub: 4.5 }, { x: 114.5, y: 86.5, r: 14, hub: 4 }],
-    [{ x: 22.5, y: 78.5, r: 14, hub: 4 }, { x: 107.5, y: 78.5, r: 14, hub: 4 }],
-    [{ x: 23.5, y: 64, r: 13.5, hub: 4.5 }, { x: 112.5, y: 64, r: 13.5, hub: 4.5 }],
-    [{ x: 23.5, y: 69.5, r: 14, hub: 4 }, { x: 113, y: 69.5, r: 14, hub: 4.5 }],
-    [{ x: 32, y: 68, r: 22.5, hub: 8.5 }, { x: 103.5, y: 68, r: 22.5, hub: 9 }],
-    [{ x: 18, y: 77.5, r: 18, hub: 11 }, { x: 121, y: 77.5, r: 18, hub: 11 }],
+    [{ x: 0.1824, y: 0.7426, r: 0.1000, hub: 0.0333 }, { x: 0.8137, y: 0.7426, r: 0.1000, hub: 0.0333 }],
+    [{ x: 0.1647, y: 0.7930, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.7930, r: 0.1020, hub: 0.0333 }],
+    [{ x: 0.1647, y: 0.7930, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.7930, r: 0.1020, hub: 0.0333 }],
+    [{ x: 0.1721, y: 0.8301, r: 0.1032, hub: 0.0344 }, { x: 0.8239, y: 0.8301, r: 0.1032, hub: 0.0344 }],
+    [{ x: 0.1647, y: 0.7930, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.7930, r: 0.1020, hub: 0.0333 }],
+    [{ x: 0.1647, y: 0.7930, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.7930, r: 0.1020, hub: 0.0333 }],
+    [{ x: 0.1721, y: 0.8172, r: 0.1053, hub: 0.0324 }, { x: 0.8239, y: 0.8172, r: 0.1053, hub: 0.0324 }],
+    [{ x: 0.1761, y: 0.7863, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.7863, r: 0.0985, hub: 0.0303 }],
+    [{ x: 0.1647, y: 0.7930, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.7930, r: 0.1020, hub: 0.0333 }],
+    [{ x: 0.1761, y: 0.8172, r: 0.0985, hub: 0.0303 }, { x: 0.7879, y: 0.8172, r: 0.0985, hub: 0.0322 }],
+    [{ x: 0.1913, y: 0.8520, r: 0.0985, hub: 0.0303 }, { x: 0.8049, y: 0.8520, r: 0.0985, hub: 0.0303 }],
+    [{ x: 0.2405, y: 0.8364, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8364, r: 0.0985, hub: 0.0303 }],
+    [{ x: 0.1634, y: 0.8471, r: 0.1004, hub: 0.0335 }, { x: 0.8307, y: 0.8471, r: 0.1004, hub: 0.0335 }],
+    [{ x: 0.2065, y: 0.7787, r: 0.1538, hub: 0.0688 }, { x: 0.7733, y: 0.7787, r: 0.1538, hub: 0.0688 }],
+    [{ x: 0.1647, y: 0.7930, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.7930, r: 0.1020, hub: 0.0333 }],
+    [{ x: 0.1824, y: 0.8030, r: 0.1000, hub: 0.0333 }, { x: 0.7980, y: 0.8030, r: 0.1000, hub: 0.0333 }],
+    [{ x: 0.1647, y: 0.8610, r: 0.1000, hub: 0.0333 }, { x: 0.3647, y: 0.8610, r: 0.1000, hub: 0.0333 }, { x: 0.8314, y: 0.8610, r: 0.1000, hub: 0.0333 }],
+    [{ x: 0.1647, y: 0.8908, r: 0.1000, hub: 0.0333 }, { x: 0.8314, y: 0.8908, r: 0.1000, hub: 0.0333 }],
+    [{ x: 0.1647, y: 0.8620, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.8620, r: 0.1020, hub: 0.0333 }],
+    [{ x: 0.1647, y: 0.8610, r: 0.1000, hub: 0.0333 }, { x: 0.8314, y: 0.8610, r: 0.1000, hub: 0.0333 }],
+    [{ x: 0.1921, y: 0.8477, r: 0.1074, hub: 0.0331 }, { x: 0.7872, y: 0.8477, r: 0.1074, hub: 0.0331 }],
+    [{ x: 0.1439, y: 0.9226, r: 0.0644, hub: 0.0152 }, { x: 0.3049, y: 0.9226, r: 0.0644, hub: 0.0152 }, { x: 0.6117, y: 0.9226, r: 0.0644, hub: 0.0152 }, { x: 0.8693, y: 0.9226, r: 0.0644, hub: 0.0152 }],
+    [{ x: 0.1647, y: 0.8579, r: 0.1000, hub: 0.0333 }, { x: 0.8314, y: 0.8579, r: 0.1000, hub: 0.0333 }],
+    [{ x: 0.2405, y: 0.8648, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8648, r: 0.0985, hub: 0.0303 }],
+    [{ x: 0.1721, y: 0.8471, r: 0.1032, hub: 0.0344 }, { x: 0.8239, y: 0.8471, r: 0.1032, hub: 0.0344 }],
+    [{ x: 0.1647, y: 0.8172, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.8172, r: 0.1020, hub: 0.0333 }],
+    [{ x: 0.1761, y: 0.8364, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8364, r: 0.0985, hub: 0.0303 }],
+    [{ x: 0.2314, y: 0.7471, r: 0.1667, hub: 0.0647 }, { x: 0.7647, y: 0.7471, r: 0.1667, hub: 0.0647 }],
+    [{ x: 0.1269, y: 0.8115, r: 0.1288, hub: 0.0795 }, { x: 0.8693, y: 0.8115, r: 0.1288, hub: 0.0795 }],
 ];
 
 /** A loaded car image paired with its wheel metadata. */
@@ -258,6 +284,41 @@ interface CarState {
     nextSmokeIn: number;
     /** Phase offset (radians) for the subtle suspension bob. */
     bobPhase: number;
+    /** Smoothed brake-light intensity (0 = off, 1 = full glow). */
+    brake: number;
+}
+
+/** One soft circle making up a drifting sky cloud. */
+interface CloudPuff {
+    dx: number;
+    dy: number;
+    r: number;
+}
+
+/** A soft cloud drifting slowly across the upper sky. */
+interface CloudState {
+    x: number;
+    y: number;
+    /** Drift speed (px/ms). */
+    speed: number;
+    /** Half width (px) used for wrapping off-screen. */
+    halfW: number;
+    puffs: CloudPuff[];
+}
+
+/** A small flapping bird crossing the sky. */
+interface BirdState {
+    x: number;
+    y: number;
+    /** Horizontal/vertical velocity (px/ms). */
+    vx: number;
+    vy: number;
+    /** Wing half-span (px). */
+    size: number;
+    /** Wing flap phase (radians). */
+    wingPhase: number;
+    /** Wing flap speed (rad/ms). */
+    wingSpeed: number;
 }
 
 /** A short-lived dust or exhaust-smoke puff. */
@@ -286,8 +347,6 @@ interface CarPose {
     centerY: number;
     width: number;
     height: number;
-    /** Sprite-pixel to screen-pixel scale. */
-    spriteScale: number;
 }
 
 /** Computed background placement for the current canvas size. */
@@ -327,6 +386,12 @@ export class RoadScreen extends BaseScreen {
     /** Active dust/smoke particles. */
     private particles: Particle[] = [];
 
+    /** Soft clouds drifting across the upper sky. */
+    private clouds: CloudState[] = [];
+
+    /** Small birds currently crossing the sky. */
+    private birds: BirdState[] = [];
+
     /** Accumulated scene time (ms) driving speed waves and suspension bob. */
     private time: number = 0;
 
@@ -335,6 +400,12 @@ export class RoadScreen extends BaseScreen {
 
     /** Random delay (ms) until the next spawn attempt. */
     private spawnDelay: number = SPAWN_DELAY_MAX;
+
+    /** Accumulated ms since the last bird spawn attempt. */
+    private birdSpawnTimer: number = 0;
+
+    /** Random delay (ms) until the next bird spawn attempt. */
+    private birdSpawnDelay: number = BIRD_SPAWN_DELAY_MAX;
 
     /** True once assets are loaded and the scene is ready to animate. */
     private ready: boolean = false;
@@ -439,7 +510,7 @@ export class RoadScreen extends BaseScreen {
             return rear;
         }
         rear.push(sorted[0]);
-        if (sorted.length > 1 && sorted[1].x - sorted[0].x <= 44) {
+        if (sorted.length > 1 && sorted[1].x - sorted[0].x <= 0.32) {
             rear.push(sorted[1]);
         }
         return rear;
@@ -493,6 +564,7 @@ export class RoadScreen extends BaseScreen {
             smokeTimer: 0,
             nextSmokeIn: SMOKE_INTERVAL_MIN + Math.random() * (SMOKE_INTERVAL_MAX - SMOKE_INTERVAL_MIN),
             bobPhase: Math.random() * Math.PI * 2,
+            brake: 0,
         });
         return true;
     }
@@ -572,16 +644,15 @@ export class RoadScreen extends BaseScreen {
             centerY,
             width: size.width,
             height: size.height,
-            spriteScale: size.width / car.img.naturalWidth,
         };
     }
 
     /**
-     * Converts a wheel's sprite coordinates into screen position.
+     * Converts a wheel's normalized sprite coordinates into screen position.
      *
      * @param car   - the car that owns the wheel
      * @param pose  - current car pose
-     * @param wheel - wheel metadata in sprite pixels
+     * @param wheel - wheel metadata as fractions of the sprite dimensions
      * @returns screen-space wheel center
      */
     private _getWheelScreenPos(
@@ -589,8 +660,8 @@ export class RoadScreen extends BaseScreen {
         pose: CarPose,
         wheel: WheelSpec,
     ): { x: number; y: number } {
-        const localX = -pose.width / 2 + wheel.x * pose.spriteScale;
-        const localY = -pose.height / 2 + wheel.y * pose.spriteScale;
+        const localX = -pose.width / 2 + wheel.x * pose.width;
+        const localY = -pose.height / 2 + wheel.y * pose.height;
         return {
             x: pose.centerX + (car.direction === -1 ? -localX : localX),
             y: pose.centerY + localY,
@@ -619,18 +690,18 @@ export class RoadScreen extends BaseScreen {
     private _emitDust(car: CarState, pose: CarPose, scale: number): void {
         for (const wheel of car.rearWheels) {
             const pos = this._getWheelScreenPos(car, pose, wheel);
-            const wheelRadius = wheel.r * pose.spriteScale;
+            const wheelRadius = wheel.r * pose.width;
             this._pushParticle({
                 kind: 'dust',
                 x: pos.x - car.direction * wheelRadius * 0.35,
                 y: pos.y + wheelRadius * 0.9,
                 vx: (-car.direction * (0.012 + Math.random() * 0.028) + (Math.random() - 0.5) * 0.012) * scale,
                 vy: -(0.004 + Math.random() * 0.012) * scale,
-                radius: (1.2 + Math.random() * 1.2) * scale,
-                growth: (0.0035 + Math.random() * 0.004) * scale,
+                radius: (0.9 + Math.random() * 0.9) * scale,
+                growth: (0.0025 + Math.random() * 0.003) * scale,
                 age: 0,
-                life: 480 + Math.random() * 380,
-                maxAlpha: 0.22 + Math.random() * 0.12,
+                life: 420 + Math.random() * 320,
+                maxAlpha: 0.18 + Math.random() * 0.1,
             });
         }
     }
@@ -651,24 +722,88 @@ export class RoadScreen extends BaseScreen {
             y: pose.centerY + localY,
             vx: (-car.direction * (0.008 + Math.random() * 0.012) + (Math.random() - 0.5) * 0.006) * scale,
             vy: -(0.012 + Math.random() * 0.018) * scale,
-            radius: (1.1 + Math.random() * 0.9) * scale,
-            growth: (0.0045 + Math.random() * 0.004) * scale,
+            radius: (0.9 + Math.random() * 0.7) * scale,
+            growth: (0.003 + Math.random() * 0.003) * scale,
             age: 0,
-            life: 750 + Math.random() * 450,
-            maxAlpha: 0.14 + Math.random() * 0.1,
+            life: 700 + Math.random() * 400,
+            maxAlpha: 0.12 + Math.random() * 0.08,
         });
     }
 
     /**
-     * One-time setup: resets traffic/particles and spawns the first car.
+     * Builds the soft translucent clouds that drift across the upper sky.
+     *
+     * @returns cloud states spread across the canvas width
+     */
+    private _createClouds(): CloudState[] {
+        const clouds: CloudState[] = [];
+        const canvasW = this.canvas.width;
+        const canvasH = this.canvas.height;
+        if (canvasW <= 0 || canvasH <= 0) {
+            return clouds;
+        }
+        const layout = this._getLayout(canvasW, canvasH);
+        for (let i = 0; i < MAX_CLOUDS; i++) {
+            const size = (0.75 + Math.random() * 0.45) * layout.scale;
+            const puffs: CloudPuff[] = [
+                { dx: 0, dy: 0, r: 18 * size },
+                { dx: -17 * size, dy: 4 * size, r: 13 * size },
+                { dx: 17 * size, dy: 4 * size, r: 13 * size },
+                { dx: -30 * size, dy: 8 * size, r: 9 * size },
+                { dx: 30 * size, dy: 8 * size, r: 9 * size },
+            ];
+            let halfW = 0;
+            for (const puff of puffs) {
+                halfW = Math.max(halfW, Math.abs(puff.dx) + puff.r);
+            }
+            clouds.push({
+                x: ((i + 0.15 + Math.random() * 0.7) / MAX_CLOUDS) * canvasW,
+                y: (0.07 + Math.random() * 0.26) * canvasH,
+                speed: (CLOUD_DRIFT_MIN + Math.random() * (CLOUD_DRIFT_MAX - CLOUD_DRIFT_MIN)) * layout.scale,
+                halfW,
+                puffs,
+            });
+        }
+        return clouds;
+    }
+
+    /**
+     * Spawns a bird just outside one horizontal edge of the sky.
+     *
+     * @param layout  - current background layout
+     * @param canvasW - canvas width in px
+     * @param canvasH - canvas height in px
+     */
+    private _spawnBird(layout: SceneLayout, canvasW: number, canvasH: number): void {
+        const direction: 1 | -1 = Math.random() > 0.5 ? 1 : -1;
+        const size = (4 + Math.random() * 2.5) * layout.scale;
+        const margin = size * 6;
+        this.birds.push({
+            x: direction === 1 ? -margin : canvasW + margin,
+            y: (0.05 + Math.random() * 0.3) * canvasH,
+            vx: direction * (0.035 + Math.random() * 0.025) * layout.scale,
+            vy: (Math.random() - 0.5) * 0.008 * layout.scale,
+            size,
+            wingPhase: Math.random() * Math.PI * 2,
+            wingSpeed: 0.014 + Math.random() * 0.008,
+        });
+    }
+
+    /**
+     * One-time setup: resets traffic, particles, sky life, and spawns the
+     * first car.
      */
     init(): void {
         this.cars = [];
         this.carDeck = [];
         this.particles = [];
+        this.clouds = this._createClouds();
+        this.birds = [];
         this.time = 0;
         this.spawnTimer = 0;
         this.spawnDelay = INITIAL_SPAWN_DELAY;
+        this.birdSpawnTimer = 0;
+        this.birdSpawnDelay = INITIAL_BIRD_DELAY;
         this._spawnCar(INITIAL_CAR_PROGRESS);
     }
 
@@ -692,6 +827,33 @@ export class RoadScreen extends BaseScreen {
         const travel = this._getTravel(layout, canvasW);
         if (travel <= 0) {
             return;
+        }
+
+        for (const cloud of this.clouds) {
+            cloud.x += cloud.speed * frameDelta;
+            if (cloud.x - cloud.halfW > canvasW) {
+                cloud.x = -cloud.halfW;
+            }
+        }
+
+        this.birdSpawnTimer += frameDelta;
+        if (this.birdSpawnTimer >= this.birdSpawnDelay) {
+            this.birdSpawnTimer = 0;
+            this.birdSpawnDelay =
+                BIRD_SPAWN_DELAY_MIN + Math.random() * (BIRD_SPAWN_DELAY_MAX - BIRD_SPAWN_DELAY_MIN);
+            if (this.birds.length < MAX_BIRDS) {
+                this._spawnBird(layout, canvasW, canvasH);
+            }
+        }
+        for (let i = this.birds.length - 1; i >= 0; i--) {
+            const bird = this.birds[i];
+            bird.x += bird.vx * frameDelta;
+            bird.y += bird.vy * frameDelta;
+            bird.wingPhase += bird.wingSpeed * frameDelta;
+            const margin = bird.size * 6;
+            if (bird.x < -margin || bird.x > canvasW + margin) {
+                this.birds.splice(i, 1);
+            }
         }
 
         if (this.cars.length < MAX_ACTIVE_CARS) {
@@ -730,14 +892,17 @@ export class RoadScreen extends BaseScreen {
             );
             const targetFactor = variation * meetFactor;
             car.speedFactor += (targetFactor - car.speedFactor) * response;
+            const brakeTarget = meetFactor < 0.999
+                ? Math.min(1, (1 - meetFactor) / (1 - MEET_SLOW_FACTOR))
+                : 0;
+            car.brake += (brakeTarget - car.brake) * response;
 
             const distance = car.speedBgPxPerMs * layout.scale * car.speedFactor * frameDelta;
             car.progress += distance / travel;
 
             if (car.wheels.length > 0) {
                 const size = this._getCarDrawSize(car, layout);
-                const spriteScale = size.width / car.img.naturalWidth;
-                const radius = Math.max(1, car.wheels[0].r * spriteScale);
+                const radius = Math.max(1, car.wheels[0].r * size.width);
                 car.wheelAngle = (car.wheelAngle + distance / radius) % (Math.PI * 2);
             }
 
@@ -810,6 +975,50 @@ export class RoadScreen extends BaseScreen {
         const dividerY = y(FALLBACK_DIVIDER_Y) - lineH / 2;
         for (let x = 0; x < canvasW; x += dashW + gapW) {
             ctx.fillRect(x, dividerY, dashW, lineH);
+        }
+    }
+
+    /**
+     * Draws the drifting translucent clouds in the upper sky.
+     */
+    private _drawClouds(ctx: CanvasRenderingContext2D): void {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (const cloud of this.clouds) {
+            ctx.beginPath();
+            for (const puff of cloud.puffs) {
+                const px = cloud.x + puff.dx;
+                const py = cloud.y + puff.dy;
+                ctx.moveTo(px + puff.r, py);
+                ctx.arc(px, py, puff.r, 0, Math.PI * 2);
+            }
+            ctx.fill();
+        }
+    }
+
+    /**
+     * Draws the small flapping birds crossing the sky.
+     */
+    private _drawBirds(ctx: CanvasRenderingContext2D): void {
+        ctx.strokeStyle = 'rgba(42, 72, 102, 0.72)';
+        ctx.lineCap = 'round';
+        for (const bird of this.birds) {
+            ctx.lineWidth = Math.max(1, bird.size * 0.22);
+            const lift = Math.sin(bird.wingPhase) * bird.size * 0.55;
+            ctx.beginPath();
+            ctx.moveTo(bird.x - bird.size, bird.y - lift);
+            ctx.quadraticCurveTo(
+                bird.x - bird.size * 0.45,
+                bird.y - lift * 0.25 - bird.size * 0.12,
+                bird.x,
+                bird.y,
+            );
+            ctx.quadraticCurveTo(
+                bird.x + bird.size * 0.45,
+                bird.y - lift * 0.25 - bird.size * 0.12,
+                bird.x + bird.size,
+                bird.y - lift,
+            );
+            ctx.stroke();
         }
     }
 
@@ -938,12 +1147,31 @@ export class RoadScreen extends BaseScreen {
 
             if (car.wheels.length > 0) {
                 for (const wheel of car.wheels) {
-                    const wx = -pose.width / 2 + wheel.x * pose.spriteScale;
-                    const wy = -pose.height / 2 + wheel.y * pose.spriteScale;
-                    const radius = wheel.r * pose.spriteScale;
-                    const hubRadius = wheel.hub * pose.spriteScale;
+                    const wx = -pose.width / 2 + wheel.x * pose.width;
+                    const wy = -pose.height / 2 + wheel.y * pose.height;
+                    const radius = wheel.r * pose.width;
+                    const hubRadius = wheel.hub * pose.width;
                     this._drawWheel(ctx, wx, wy, radius, hubRadius, car.wheelAngle);
                 }
+            }
+
+            if (car.brake > 0.02) {
+                const alpha = Math.min(1, car.brake);
+                const lightX = -pose.width * 0.44;
+                const lightY = pose.height * 0.08;
+                const glowR = Math.max(4, pose.width * 0.16);
+                const gradient = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, glowR);
+                gradient.addColorStop(0, `rgba(255, 92, 72, ${0.6 * alpha})`);
+                gradient.addColorStop(0.45, `rgba(255, 70, 52, ${0.24 * alpha})`);
+                gradient.addColorStop(1, 'rgba(255, 60, 45, 0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(lightX, lightY, glowR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = `rgba(255, 215, 190, ${0.7 * alpha})`;
+                ctx.beginPath();
+                ctx.arc(lightX, lightY, Math.max(0.7, pose.width * 0.024), 0, Math.PI * 2);
+                ctx.fill();
             }
             ctx.restore();
         }
@@ -961,6 +1189,8 @@ export class RoadScreen extends BaseScreen {
         const travel = this._getTravel(layout, canvasW);
 
         this._drawBackground(ctx, layout);
+        this._drawClouds(ctx);
+        this._drawBirds(ctx);
         this._drawParticles(ctx);
         this._drawLane(ctx, 'upper', layout, canvasW, travel);
         this._drawLane(ctx, 'lower', layout, canvasW, travel);
@@ -985,6 +1215,8 @@ export class RoadScreen extends BaseScreen {
         this.cars = [];
         this.carDeck = [];
         this.particles = [];
+        this.clouds = [];
+        this.birds = [];
         this.ready = false;
     }
 }

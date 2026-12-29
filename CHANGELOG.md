@@ -11,8 +11,11 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   (cars, taxis, vans, buses, trucks, and more) taking turns in both lanes,
   with at most one or two cars on the road at once. Vehicles enter and exit
   smoothly, cycle through a no-repeat shuffled deck, and feature animated
-  rolling wheels, gentle speed variation, passing slowdowns, suspension bob,
-  rear-wheel dust, exhaust smoke, and soft ground shadows.
+  rolling wheels, gentle speed variation, passing slowdowns with brake-light
+  glow, suspension bob, rear-wheel dust, exhaust smoke, and soft ground
+  shadows. Drifting sky clouds and occasional flapping birds add ambient
+  life. Vehicle sprites are extracted from the vector source at high
+  resolution for crisp edges.
 
 ## [1.1.0] - 2026-08-27
 
