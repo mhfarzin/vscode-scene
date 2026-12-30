@@ -16,8 +16,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   shadows. Drifting sky clouds and occasional flapping birds add ambient
   life. Vehicle sprites are extracted from the vector source at high
   resolution for crisp edges, and each of the 25 vehicles has a tuned
-  relative size scale so proportions match real-world vehicle sizes. The
-  road background uses a side-view band matching the side-view vehicles.
+  relative size scale so proportions match real-world vehicle sizes.
 
 ## [1.1.0] - 2026-08-27
 

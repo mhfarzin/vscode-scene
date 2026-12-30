@@ -37,17 +37,13 @@ continuing on another machine.
   - lower lane: right-moving, nearer/larger
 - A shuffled no-repeat deck cycles through all 25 vehicles, with random
   spawn delays (1.6–3.8s while a slot is free).
-- The background was reworked from an aerial/top-down road strip to a
-  **side-view road band**: the landscape (sky, mountains, grass) is kept,
-  grass extends down to `y = 412`, and a clean asphalt band runs from
-  `y = 412` to `y = 480` with a thin light top edge line (no lane divider
-  markings). This matches the side-view angle of the vehicles.
 - Each lane has a base `spriteScale` for a standard car, and every vehicle
   multiplies it by its own `CAR_SIZE_SCALES` entry so real-world proportions
   look natural (compacts < 1, vans/pickups ~1.1–1.3, trucks/buses > 1.3):
-  - upper: `groundY = 412`, base `spriteScale = 0.13`
-  - lower: `groundY = 416`, base `spriteScale = 0.14`
-  - `GLOBAL_CAR_SIZE_SCALE` (currently 1.3) boosts every vehicle.
+  - upper: `groundY = 389.5`, base `spriteScale = 0.092`
+  - lower: `groundY = 433`, base `spriteScale = 0.14`
+  - `GLOBAL_CAR_SIZE_SCALE` (currently 1.3) boosts every vehicle; tall
+    trucks/buses may rise slightly above their lane band like real height.
   - These values assume the current high-resolution PNG assets.
 
 ### Motion & effects

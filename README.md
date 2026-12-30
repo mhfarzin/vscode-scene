@@ -46,7 +46,7 @@ A pure Canvas2D sky scene featuring **procedurally generated drifting clouds** a
 
 ### 🚗 Road
 
-A pure Canvas2D highway scene with a side-view landscape road background and **25 cartoon vehicles** (cars, taxis, vans, buses, trucks, and more) taking turns on the road — at most one or two cars at a time, so the road stays calm. The background scales to cover the view, and every car has **animated rolling wheels**, gentle speed variation, passing slowdowns with glowing brake lights, a subtle suspension bob, rear-wheel dust, and exhaust smoke. Soft clouds drift across the sky and small birds occasionally fly past.
+A pure Canvas2D highway scene with a landscape road background and **25 cartoon vehicles** (cars, taxis, vans, buses, trucks, and more) taking turns on the road — at most one or two cars at a time, so the road stays calm. The background scales to cover the view, and every car has **animated rolling wheels**, gentle speed variation, passing slowdowns with glowing brake lights, a subtle suspension bob, rear-wheel dust, and exhaust smoke. Soft clouds drift across the sky and small birds occasionally fly past.
 
 ### 🐠 Aquarium
 
