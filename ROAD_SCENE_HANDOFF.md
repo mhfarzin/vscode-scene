@@ -56,8 +56,14 @@ continuing on another machine.
 ### Traffic behavior
 
 - Source sprites: 25 cartoon vehicles in `assets/screens/road/car-1.png`
-  through `car-25.png`. The tracked excavator and four additional vehicles
-  (old indices 14, 22, 28, 29) were removed and the rest renumbered.
+  through `car-25.png` plus 4 motorbike/scooter riders in `bike-1..4.png`.
+  The tracked excavator and four additional vehicles (old indices 14, 22, 28,
+  29) were removed and the rest renumbered.
+- Motorbikes come from the four `~/Downloads/motor/*` EPS files, extracted by
+  background palette flood-fill + connected-component isolation, downscaled
+  to height 135px, with normalized wheel specs, snow overlays
+  (`snow/bike-snow-1..4.png`), and 3× spawn weight (`VEHICLE_WEIGHTS`). Bikes
+  2 and 4 face left in source art (`VEHICLE_FACES_LEFT`).
 - At most **3 active cars** at a time (`MAX_ACTIVE_CARS = 3`, max 2 per lane),
   with safe spawn gaps and same-lane car-following slowdown so cars never
   collide. Both lanes allow opposite travel directions:

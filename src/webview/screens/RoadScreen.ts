@@ -117,10 +117,19 @@ const FENCE_COLOR = '#ffffff';
 /** Number of car sprites available in the road scene. */
 const CAR_COUNT = 25;
 
+/** Number of motorbike sprites available in the road scene. */
+const BIKE_COUNT = 4;
+
 /** Paths of all car sprites, in `car-1..car-25` order. */
 const CAR_FILES: readonly string[] = Array.from(
     { length: CAR_COUNT },
     (_, index) => `screens/road/car-${index + 1}.png`,
+);
+
+/** Paths of all motorbike sprites, in `bike-1..bike-4` order. */
+const BIKE_FILES: readonly string[] = Array.from(
+    { length: BIKE_COUNT },
+    (_, index) => `screens/road/bike-${index + 1}.png`,
 );
 
 /** Snow overlay paths for cars (relative to `assets/`). */
@@ -128,6 +137,24 @@ const CAR_SNOW_FILES: readonly string[] = Array.from(
     { length: CAR_COUNT },
     (_, index) => `screens/road/snow/car-snow-${index + 1}.png`,
 );
+
+/** Snow overlay paths for motorbikes (relative to `assets/`). */
+const BIKE_SNOW_FILES: readonly string[] = Array.from(
+    { length: BIKE_COUNT },
+    (_, index) => `screens/road/snow/bike-snow-${index + 1}.png`,
+);
+
+/** All vehicle sprite paths (cars first, then motorbikes). */
+const VEHICLE_FILES: readonly string[] = [...CAR_FILES, ...BIKE_FILES];
+
+/** All vehicle snow overlay paths, aligned with `VEHICLE_FILES`. */
+const VEHICLE_SNOW_FILES: readonly string[] = [...CAR_SNOW_FILES, ...BIKE_SNOW_FILES];
+
+/** Spawn weights: motorbikes appear 3x as often as each car. */
+const VEHICLE_WEIGHTS: readonly number[] = [
+    ...Array.from({ length: CAR_COUNT }, () => 1),
+    ...Array.from({ length: BIKE_COUNT }, () => 3),
+];
 
 /** Maximum number of cars active on the road at the same time. */
 const MAX_ACTIVE_CARS = 3;
@@ -298,6 +325,20 @@ const CAR_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
     [{ x: 0.1761, y: 0.8364, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8364, r: 0.0985, hub: 0.0303 }],
 ];
 
+/** Normalized wheel metadata for the four motorbike sprites. */
+const BIKE_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
+    [{ x: 0.1759, y: 0.8852, r: 0.1034, hub: 0.0428 }, { x: 0.8931, y: 0.8852, r: 0.1034, hub: 0.0428 }],
+    [{ x: 0.1281, y: 0.8889, r: 0.124, hub: 0.0521 }, { x: 0.7893, y: 0.8889, r: 0.124, hub: 0.0521 }],
+    [{ x: 0.1699, y: 0.8889, r: 0.1456, hub: 0.0612 }, { x: 0.8786, y: 0.8889, r: 0.1456, hub: 0.0612 }],
+    [{ x: 0.1343, y: 0.8556, r: 0.1157, hub: 0.0486 }, { x: 0.8321, y: 0.8852, r: 0.1157, hub: 0.0486 }],
+];
+
+/** Combined wheel metadata aligned with `VEHICLE_FILES`. */
+const VEHICLE_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
+    ...CAR_WHEEL_SPECS,
+    ...BIKE_WHEEL_SPECS,
+];
+
 /**
  * Global size boost applied to every vehicle on top of the per-car scales.
  * 1.3 makes vehicles match the road background better while keeping the
@@ -339,12 +380,31 @@ const CAR_SIZE_SCALES: readonly number[] = [
     1.0, // car-25 red/white coach bus
 ];
 
+/** Per-vehicle size multipliers for the four motorbikes (same height as cars). */
+const BIKE_SIZE_SCALES: readonly number[] = [1.5, 1.5, 1.5, 1.5];
+
+/** Combined size scales aligned with `VEHICLE_FILES`. */
+const VEHICLE_SIZE_SCALES: readonly number[] = [...CAR_SIZE_SCALES, ...BIKE_SIZE_SCALES];
+
+/** Bikes 2 and 4 face left in their source artwork; 1 and 3 face right. */
+const VEHICLE_FACES_LEFT: readonly boolean[] = [
+    ...Array.from({ length: CAR_COUNT }, () => false),
+    false,
+    true,
+    false,
+    true,
+];
+
 /** A loaded car image paired with its wheel metadata and size multiplier. */
 interface LoadedCar {
     img: HTMLImageElement;
     snowImg: HTMLImageElement | null;
     wheels: readonly WheelSpec[];
     sizeScale: number;
+    /** Weight in the shuffled traffic deck (motorbikes = 3). */
+    weight: number;
+    /** True when the source sprite faces left instead of right. */
+    facesLeft: boolean;
 }
 
 /** Runtime state for one moving car. */
@@ -353,6 +413,8 @@ interface CarState {
     snowImg: HTMLImageElement | null;
     lane: Lane;
     direction: 1 | -1;
+    /** True when the source sprite faces left instead of right. */
+    facesLeft: boolean;
     /** Progress (0..1) along the lane track. */
     progress: number;
     /** Base speed in background pixels per millisecond. */
@@ -519,8 +581,11 @@ export class RoadScreen extends BaseScreen {
     /** Currently active car instances (at most `MAX_ACTIVE_CARS`). */
     private cars: CarState[] = [];
 
-    /** Indices into `loadedCars` for the current no-repeat shuffle cycle. */
+    /** Indices into `loadedCars` for the current weighted shuffle cycle. */
     private carDeck: number[] = [];
+
+    /** Last vehicle index drawn (avoids immediate repeats). */
+    private lastCarIndex: number = -1;
 
     /** Active dust/smoke particles. */
     private particles: Particle[] = [];
@@ -592,23 +657,25 @@ export class RoadScreen extends BaseScreen {
         this.loadedBlockSnows = blockSnows;
 
         const loaded: LoadedCar[] = [];
-        for (let index = 0; index < CAR_FILES.length; index++) {
+        for (let index = 0; index < VEHICLE_FILES.length; index++) {
             try {
-                const img = await this._loadImage(CAR_FILES[index]);
+                const img = await this._loadImage(VEHICLE_FILES[index]);
                 let snowImg: HTMLImageElement | null = null;
                 try {
-                    snowImg = await this._loadImage(CAR_SNOW_FILES[index]);
+                    snowImg = await this._loadImage(VEHICLE_SNOW_FILES[index]);
                 } catch (err) {
-                    console.error(`[Road] Failed to load ${CAR_SNOW_FILES[index]}`, err);
+                    console.error(`[Road] Failed to load ${VEHICLE_SNOW_FILES[index]}`, err);
                 }
                 loaded.push({
                     img,
                     snowImg,
-                    wheels: CAR_WHEEL_SPECS[index] ?? [],
-                    sizeScale: CAR_SIZE_SCALES[index] ?? 1,
+                    wheels: VEHICLE_WHEEL_SPECS[index] ?? [],
+                    sizeScale: VEHICLE_SIZE_SCALES[index] ?? 1,
+                    weight: VEHICLE_WEIGHTS[index] ?? 1,
+                    facesLeft: VEHICLE_FACES_LEFT[index] ?? false,
                 });
             } catch (err) {
-                console.error(`[Road] Failed to load ${CAR_FILES[index]}`, err);
+                console.error(`[Road] Failed to load ${VEHICLE_FILES[index]}`, err);
             }
             if (this.disposed) {
                 return;
@@ -648,31 +715,54 @@ export class RoadScreen extends BaseScreen {
             return null;
         }
         if (this.carDeck.length === 0) {
-            this.carDeck = this.loadedCars.map((_, index) => index);
-            for (let i = this.carDeck.length - 1; i > 0; i--) {
+            const deck: number[] = [];
+            for (let index = 0; index < this.loadedCars.length; index++) {
+                const weight = Math.max(1, Math.round(this.loadedCars[index].weight));
+                for (let copy = 0; copy < weight; copy++) {
+                    deck.push(index);
+                }
+            }
+            for (let i = deck.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
-                [this.carDeck[i], this.carDeck[j]] = [this.carDeck[j], this.carDeck[i]];
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            this.carDeck = deck;
+        }
+        let index = this.carDeck.pop();
+        if (index === undefined) {
+            return null;
+        }
+        if (this.loadedCars.length > 1 && index === this.lastCarIndex) {
+            const altPos = this.carDeck.findIndex((value) => value !== index);
+            if (altPos >= 0) {
+                const alt = this.carDeck[altPos];
+                this.carDeck[altPos] = index;
+                index = alt;
             }
         }
-        const index = this.carDeck.pop();
-        return index === undefined ? null : this.loadedCars[index];
+        this.lastCarIndex = index;
+        return this.loadedCars[index];
     }
 
     /**
      * Picks the rear-most wheels (including close dual rear axles) that
      * should emit dust.
      *
-     * @param wheels - all wheels of the car
+     * @param wheels    - all wheels of the car
+     * @param facesLeft - true when the sprite faces left (rear is at max X)
      * @returns wheels sorted from rear to front, limited to the rear pair
      */
-    private _pickRearWheels(wheels: readonly WheelSpec[]): readonly WheelSpec[] {
+    private _pickRearWheels(wheels: readonly WheelSpec[], facesLeft: boolean): readonly WheelSpec[] {
         const sorted = [...wheels].sort((a, b) => a.x - b.x);
+        if (facesLeft) {
+            sorted.reverse();
+        }
         const rear: WheelSpec[] = [];
         if (sorted.length === 0) {
             return rear;
         }
         rear.push(sorted[0]);
-        if (sorted.length > 1 && sorted[1].x - sorted[0].x <= 0.32) {
+        if (sorted.length > 1 && Math.abs(sorted[1].x - sorted[0].x) <= 0.32) {
             rear.push(sorted[1]);
         }
         return rear;
@@ -728,10 +818,11 @@ export class RoadScreen extends BaseScreen {
             snowImg: loaded.snowImg,
             lane,
             direction: config.direction,
+            facesLeft: loaded.facesLeft,
             progress: initialProgress,
             speedBgPxPerMs: config.speedBgPxPerMs,
             wheels: loaded.wheels,
-            rearWheels: this._pickRearWheels(loaded.wheels),
+            rearWheels: this._pickRearWheels(loaded.wheels, loaded.facesLeft),
             wheelAngle: 0,
             speedFactor: 1,
             speedPhase: Math.random() * Math.PI * 2,
@@ -818,6 +909,18 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
+     * Returns whether the car transform must be horizontally flipped so the
+     * sprite faces its travel direction, accounting for source sprites that
+     * already face left.
+     *
+     * @param car - car to check
+     * @returns true when a horizontal flip is required
+     */
+    private _isFlipped(car: CarState): boolean {
+        return car.direction === 1 ? car.facesLeft : !car.facesLeft;
+    }
+
+    /**
      * Converts a wheel's normalized sprite coordinates into screen position.
      *
      * @param car   - the car that owns the wheel
@@ -833,7 +936,7 @@ export class RoadScreen extends BaseScreen {
         const localX = -pose.width / 2 + wheel.x * pose.width;
         const localY = -pose.height / 2 + wheel.y * pose.height;
         return {
-            x: pose.centerX + (car.direction === -1 ? -localX : localX),
+            x: pose.centerX + (this._isFlipped(car) ? -localX : localX),
             y: pose.centerY + localY,
         };
     }
@@ -884,11 +987,11 @@ export class RoadScreen extends BaseScreen {
      * @param scale - current background scale
      */
     private _emitSmoke(car: CarState, pose: CarPose, scale: number): void {
-        const localX = -pose.width / 2 + pose.width * 0.04;
+        const localX = car.facesLeft ? pose.width * 0.46 : -pose.width * 0.46;
         const localY = -pose.height / 2 + pose.height * 0.7;
         this._pushParticle({
             kind: 'smoke',
-            x: pose.centerX + (car.direction === -1 ? -localX : localX),
+            x: pose.centerX + (this._isFlipped(car) ? -localX : localX),
             y: pose.centerY + localY,
             vx: (-car.direction * (0.02 + Math.random() * 0.03) + (Math.random() - 0.5) * 0.015) * scale,
             vy: -(0.03 + Math.random() * 0.045) * scale,
@@ -1127,6 +1230,7 @@ export class RoadScreen extends BaseScreen {
     init(): void {
         this.cars = [];
         this.carDeck = [];
+        this.lastCarIndex = -1;
         this.particles = [];
         this.snowflakes = [];
         this.streetBlocks = [];
@@ -1750,7 +1854,7 @@ export class RoadScreen extends BaseScreen {
                 (0.4 + car.speedFactor * 0.45) * layout.scale;
             ctx.save();
             ctx.translate(pose.centerX, pose.centerY + bob);
-            if (car.direction === -1) {
+            if (this._isFlipped(car)) {
                 ctx.scale(-1, 1);
             }
             ctx.imageSmoothingEnabled = true;
@@ -1765,13 +1869,14 @@ export class RoadScreen extends BaseScreen {
                     const wy = -pose.height / 2 + wheel.y * pose.height;
                     const radius = wheel.r * pose.width;
                     const hubRadius = wheel.hub * pose.width;
-                    this._drawWheel(ctx, wx, wy, radius, hubRadius, car.wheelAngle);
+                    const wheelAngle = car.facesLeft ? -car.wheelAngle : car.wheelAngle;
+                    this._drawWheel(ctx, wx, wy, radius, hubRadius, wheelAngle);
                 }
             }
 
             if (car.brake > 0.02) {
                 const alpha = Math.min(1, car.brake);
-                const lightX = -pose.width * 0.44;
+                const lightX = (car.facesLeft ? 1 : -1) * pose.width * 0.44;
                 const lightY = pose.height * 0.08;
                 const glowR = Math.max(4, pose.width * 0.16);
                 const gradient = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, glowR);
@@ -1876,6 +1981,7 @@ export class RoadScreen extends BaseScreen {
         this.skyCacheW = 0;
         this.skyCacheH = 0;
         this.loadedBlockSnows = [];
+        this.lastCarIndex = -1;
         this.birds = [];
         this.ready = false;
     }
