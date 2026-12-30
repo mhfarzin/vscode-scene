@@ -246,6 +246,13 @@ const CAR_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
 ];
 
 /**
+ * Global size boost applied to every vehicle on top of the per-car scales.
+ * 1.3 makes vehicles match the road background better while keeping the
+ * relative proportions intact.
+ */
+const GLOBAL_CAR_SIZE_SCALE = 1.3;
+
+/**
  * Per-vehicle relative size multiplier (1 = standard car). The source icon
  * set draws every vehicle at a similar pixel width, so this restores
  * real-world proportions: compact cars < 1, vans/pickups around 1.1–1.3,
@@ -648,7 +655,8 @@ export class RoadScreen extends BaseScreen {
      * @returns draw width/height in px
      */
     private _getCarDrawSize(car: CarState, layout: SceneLayout): { width: number; height: number } {
-        const scale = LANES[car.lane].spriteScale * car.sizeScale * layout.scale;
+        const scale =
+            LANES[car.lane].spriteScale * car.sizeScale * GLOBAL_CAR_SIZE_SCALE * layout.scale;
         return {
             width: car.img.naturalWidth * scale,
             height: car.img.naturalHeight * scale,

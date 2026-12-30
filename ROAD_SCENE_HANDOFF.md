@@ -42,8 +42,8 @@ continuing on another machine.
   look natural (compacts < 1, vans/pickups ~1.1–1.3, trucks/buses > 1.3):
   - upper: `groundY = 389.5`, base `spriteScale = 0.092`
   - lower: `groundY = 433`, base `spriteScale = 0.14`
-  - These values are tuned so the largest scaled vehicles (buses, trucks,
-    tow crane) still fit within their lane bands with the road background.
+  - `GLOBAL_CAR_SIZE_SCALE` (currently 1.3) boosts every vehicle; tall
+    trucks/buses may rise slightly above their lane band like real height.
   - These values assume the current high-resolution PNG assets.
 
 ### Motion & effects
@@ -135,6 +135,7 @@ was already untracked before this branch work).
 - `MAX_CLOUDS`, `CLOUD_DRIFT_MIN/MAX`
 - `MAX_BIRDS`, `INITIAL_BIRD_DELAY`, `BIRD_SPAWN_DELAY_MIN/MAX`
 - `LANES.{upper,lower}.{groundY,spriteScale,speedBgPxPerMs}` (base scale)
+- `GLOBAL_CAR_SIZE_SCALE` (global boost applied to all vehicles, currently 1.3)
 - `CAR_SIZE_SCALES` (per-vehicle relative size multiplier, 1 = standard car)
 - `CAR_WHEEL_SPECS` (normalized wheel positions/radii per sprite index)
 - `TRACK_HALF_WIDTH_BG` (off-screen entry/exit margin)
