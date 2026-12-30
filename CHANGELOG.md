@@ -7,15 +7,15 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ## [Unreleased]
 
 ### Added
-- **New Road scene** — a responsive modular neighborhood streetscape with 29
+- **New Street scene** — a responsive modular neighborhood streetscape with 29
   cartoon vehicles (25 cars, taxis, vans, buses, trucks, and 4 motorbike
   riders weighted 3×) taking turns in both lanes, with up to 3 vehicles on
-  the road at once (safe spacing and car-following). Buildings,
+  the street at once (safe spacing and car-following). Buildings,
   and trees are extracted from the Vecteezy houses EPS and repeated
   to fill any viewport width (about 3 buildings narrow, 10+ wide), with
-  procedural sky, hills, picket fence, and road. Winter weather adds gently
+  procedural sky, hills, picket fence, and street. Winter weather adds gently
   falling snow with varied flake shapes, snow-covered lawns, snow-capped
-  layered hills, plowed snowbanks along both road edges, and snow settled on
+  layered hills, plowed snowbanks along both street edges, and snow settled on
   trees, rooftops, and vehicles.
   Vehicles enter and exit
   smoothly, cycle through a no-repeat shuffled deck, and feature animated

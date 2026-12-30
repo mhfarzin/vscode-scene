@@ -14,7 +14,7 @@ import { ScreenConfig, BaseScreen } from './BaseScreen';
 import { StarsScreen } from './StarsScreen';
 import { SkyPilotScreen } from './SkyPilotScreen';
 import { AquariumScreen } from './AquariumScreen';
-import { RoadScreen } from './RoadScreen';
+import { StreetScreen } from './StreetScreen';
 
 /**
  * Creates a screen instance for the given configuration.
@@ -37,8 +37,8 @@ export function createScreen(
         case ScreenType.Aquarium:
             return new AquariumScreen(canvas, config);
 
-        case ScreenType.Road:
-            return new RoadScreen(canvas, config);
+        case ScreenType.Street:
+            return new StreetScreen(canvas, config);
 
         // Unknown type → fall back to the default Stars screen.
         default:

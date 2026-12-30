@@ -1,13 +1,13 @@
 /**
- * RoadScreen.ts
+ * StreetScreen.ts
  * ---------------------------------------------------------------------------
  * A pure Canvas2D scene featuring:
  *   1. A responsive modular streetscape assembled from parts extracted from
- *      the Vecteezy houses EPS: street blocks (`street/block-1..8.png`),
+ *      the Vecteezy houses EPS: street blocks (`blocks/block-1..8.png`),
  *      snow overlays, procedural sky, hills, fence, sidewalk, and a two-lane
- *      road that fill ANY viewport width.
- *   2. Up to two active cartoon vehicles at a time, drawn from all 25
- *      extracted sprites (`assets/screens/road/car-1..25.png`)
+ *      street that fill ANY viewport width.
+ *   2. Up to three active cartoon vehicles at a time, drawn from 25 car
+ *      sprites (`car-1..25.png`) and 4 motorbike sprites (`bike-1..4.png`)
  *
  * Layout is computed in a fixed world coordinate system (WORLD_HEIGHT =
  * 1250 units, matching the EPS artwork at half resolution). Everything is
@@ -16,10 +16,10 @@
  * row until the full width is covered, so narrow views show ~3 buildings
  * while wide views show ~10.
  *
- * Traffic is calm: at most `MAX_ACTIVE_CARS` (2) cars are on the road at
+ * Traffic is calm: at most `MAX_ACTIVE_CARS` (2) cars are on the street at
  * once, one per lane, so they can never collide. Each car enters from
  * off-screen, drives across, and leaves. A shuffled deck cycles through all
- * 25 sprites without repeats until every car has appeared.
+ * sprites (motorbikes weighted 3×) until every vehicle has appeared.
  *
  * Natural motion:
  *   - Wheel overlays (tire + hub + rotating spokes) rotate by
@@ -28,7 +28,7 @@
  *     sine wave, and both cars ease off the throttle when they pass close
  *     to each other.
  *   - A subtle vertical suspension bob and a soft ground shadow make the
- *     cars feel planted on the road.
+ *     cars feel planted on the street.
  *   - Small dust puffs kick up behind the rear wheels and tiny exhaust
  *     smoke puffs rise from the back of each car.
  *   - Brake lights glow softly at the rear when a car slows down.
@@ -52,7 +52,7 @@ import { BaseScreen, ScreenConfig } from './BaseScreen';
  * Builds a fully-qualified asset URL from a path relative to `assets/`.
  * Falls back to a relative path if `__ASSETS_BASE_URI__` is not available.
  *
- * @param relativePath - e.g. 'screens/road/street/block-1.png'
+ * @param relativePath - e.g. 'screens/street/blocks/block-1.png'
  * @returns the absolute webview URL for the asset
  */
 function assetsUrl(relativePath: string): string {
@@ -67,13 +67,13 @@ function assetsUrl(relativePath: string): string {
 /** Street block sprite paths (relative to `assets/`). */
 const STREET_BLOCK_FILES: readonly string[] = Array.from(
     { length: 8 },
-    (_, index) => `screens/road/street/block-${index + 1}.png`,
+    (_, index) => `screens/street/blocks/block-${index + 1}.png`,
 );
 
 /** Snow overlay paths for street blocks (relative to `assets/`). */
 const STREET_BLOCK_SNOW_FILES: readonly string[] = Array.from(
     { length: 8 },
-    (_, index) => `screens/road/street/block-snow-${index + 1}.png`,
+    (_, index) => `screens/street/blocks/block-snow-${index + 1}.png`,
 );
 
 /** World height in layout units; everything scales by canvasHeight / WORLD_HEIGHT. */
@@ -85,12 +85,12 @@ const LAWN_TOP_Y = 997;
 const LAWN_BOTTOM_Y = 1053;
 const LAWN_DARK_TOP_Y = 1040;
 const SIDEWALK_BOTTOM_Y = 1070;
-const ROAD_TOP_Y = 1070;
-const ROAD_BOTTOM_Y = 1208;
-const ROAD_DASH_TOP_Y = 1135;
-const ROAD_DASH_HEIGHT = 7.5;
-const ROAD_DASH_LENGTH = 76;
-const ROAD_DASH_PERIOD = 169.5;
+const STREET_TOP_Y = 1070;
+const STREET_BOTTOM_Y = 1208;
+const STREET_DASH_TOP_Y = 1135;
+const STREET_DASH_HEIGHT = 7.5;
+const STREET_DASH_LENGTH = 76;
+const STREET_DASH_PERIOD = 169.5;
 const BOTTOM_GRASS_DARK_END_Y = 1233;
 const FENCE_TOP_Y = 996.5;
 const FENCE_BOTTOM_Y = 1038.5;
@@ -108,40 +108,40 @@ const SNOW_BANK_COLOR = '#f8fcff';
 const SNOW_GROUND_COLOR = '#e3f0f7';
 const SNOW_SHADE_COLOR = '#cfe1eb';
 const SNOW_SIDEWALK_COLOR = '#d7e6ee';
-const ROAD_COLOR = '#797878';
-const ROAD_DASH_COLOR = '#e5e5e4';
-const ROAD_SLUSH_COLOR = 'rgba(240, 248, 252, 0.26)';
+const STREET_COLOR = '#797878';
+const STREET_DASH_COLOR = '#e5e5e4';
+const STREET_SLUSH_COLOR = 'rgba(240, 248, 252, 0.26)';
 const SNOW_BANK_SHADOW_COLOR = 'rgba(176, 202, 218, 0.55)';
 const FENCE_COLOR = '#ffffff';
 
-/** Number of car sprites available in the road scene. */
+/** Number of car sprites available in the street scene. */
 const CAR_COUNT = 25;
 
-/** Number of motorbike sprites available in the road scene. */
+/** Number of motorbike sprites available in the street scene. */
 const BIKE_COUNT = 4;
 
 /** Paths of all car sprites, in `car-1..car-25` order. */
 const CAR_FILES: readonly string[] = Array.from(
     { length: CAR_COUNT },
-    (_, index) => `screens/road/car-${index + 1}.png`,
+    (_, index) => `screens/street/car-${index + 1}.png`,
 );
 
 /** Paths of all motorbike sprites, in `bike-1..bike-4` order. */
 const BIKE_FILES: readonly string[] = Array.from(
     { length: BIKE_COUNT },
-    (_, index) => `screens/road/bike-${index + 1}.png`,
+    (_, index) => `screens/street/bike-${index + 1}.png`,
 );
 
 /** Snow overlay paths for cars (relative to `assets/`). */
 const CAR_SNOW_FILES: readonly string[] = Array.from(
     { length: CAR_COUNT },
-    (_, index) => `screens/road/snow/car-snow-${index + 1}.png`,
+    (_, index) => `screens/street/snow/car-snow-${index + 1}.png`,
 );
 
 /** Snow overlay paths for motorbikes (relative to `assets/`). */
 const BIKE_SNOW_FILES: readonly string[] = Array.from(
     { length: BIKE_COUNT },
-    (_, index) => `screens/road/snow/bike-snow-${index + 1}.png`,
+    (_, index) => `screens/street/snow/bike-snow-${index + 1}.png`,
 );
 
 /** All vehicle sprite paths (cars first, then motorbikes). */
@@ -156,7 +156,7 @@ const VEHICLE_WEIGHTS: readonly number[] = [
     ...Array.from({ length: BIKE_COUNT }, () => 3),
 ];
 
-/** Maximum number of cars active on the road at the same time. */
+/** Maximum number of cars active on the street at the same time. */
 const MAX_ACTIVE_CARS = 3;
 
 /** Maximum cars allowed in a single lane. */
@@ -246,14 +246,14 @@ const WHEEL_SPOKE_COLOR = '#404858';
 // Types
 // --------------------------------------------------------------------------
 
-/** The two lanes of the road. */
+/** The two lanes of the street. */
 type Lane = 'upper' | 'lower';
 
 /** Static configuration of one lane. */
 interface LaneConfig {
     /** 1 = faces/moves right, -1 = faces/moves left (sprite is flipped). */
     direction: 1 | -1;
-    /** Road ground line (wheel contact) in world units. */
+    /** Street ground line (wheel contact) in world units. */
     groundY: number;
     /** Base sprite-pixel to world-unit scale for a standard car. */
     spriteScale: number;
@@ -262,7 +262,7 @@ interface LaneConfig {
 }
 
 /**
- * Per-lane road geometry. The lane's `spriteScale` is the base scale for a
+ * Per-lane street geometry. The lane's `spriteScale` is the base scale for a
  * standard car; each vehicle multiplies it by its own `CAR_SIZE_SCALES`
  * entry to restore realistic relative proportions.
  */
@@ -341,7 +341,7 @@ const VEHICLE_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
 
 /**
  * Global size boost applied to every vehicle on top of the per-car scales.
- * 1.3 makes vehicles match the road background better while keeping the
+ * 1.3 makes vehicles match the street background better while keeping the
  * relative proportions intact.
  */
 const GLOBAL_CAR_SIZE_SCALE = 1.3;
@@ -529,15 +529,15 @@ interface SceneLayout {
 }
 
 // --------------------------------------------------------------------------
-// RoadScreen
+// StreetScreen
 // --------------------------------------------------------------------------
 
 /**
- * RoadScreen — a Canvas2D scene showing a calm highway with at most two
- * active vehicles (drawn from all 25 extracted sprites), rolling wheels,
+ * StreetScreen — a Canvas2D scene showing a calm winter neighborhood street
+ * with at most three active vehicles (25 cars + 4 motorbikes), rolling wheels,
  * speed variation, passing slowdowns, dust, and exhaust smoke.
  */
-export class RoadScreen extends BaseScreen {
+export class StreetScreen extends BaseScreen {
     /** True once `dispose()` has been called — guards async `start()`. */
     private disposed: boolean = false;
 
@@ -625,7 +625,7 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Loads street blocks, snow overlays, and all 25 car sprites.
+     * Loads street blocks, snow overlays, and all vehicle sprites.
      * Any failed image is skipped.
      */
     private async _loadAssets(): Promise<void> {
@@ -639,12 +639,12 @@ export class RoadScreen extends BaseScreen {
                 try {
                     snowImg = await this._loadImage(STREET_BLOCK_SNOW_FILES[index]);
                 } catch (err) {
-                    console.error(`[Road] Failed to load ${STREET_BLOCK_SNOW_FILES[index]}`, err);
+                    console.error(`[Street] Failed to load ${STREET_BLOCK_SNOW_FILES[index]}`, err);
                 }
                 blocks.push(img);
                 blockSnows.push(snowImg);
             } catch (err) {
-                console.error(`[Road] Failed to load ${file}`, err);
+                console.error(`[Street] Failed to load ${file}`, err);
             }
             if (this.disposed) {
                 return;
@@ -661,7 +661,7 @@ export class RoadScreen extends BaseScreen {
                 try {
                     snowImg = await this._loadImage(VEHICLE_SNOW_FILES[index]);
                 } catch (err) {
-                    console.error(`[Road] Failed to load ${VEHICLE_SNOW_FILES[index]}`, err);
+                    console.error(`[Street] Failed to load ${VEHICLE_SNOW_FILES[index]}`, err);
                 }
                 loaded.push({
                     img,
@@ -672,7 +672,7 @@ export class RoadScreen extends BaseScreen {
                     facesLeft: VEHICLE_FACES_LEFT[index] ?? false,
                 });
             } catch (err) {
-                console.error(`[Road] Failed to load ${VEHICLE_FILES[index]}`, err);
+                console.error(`[Street] Failed to load ${VEHICLE_FILES[index]}`, err);
             }
             if (this.disposed) {
                 return;
@@ -681,7 +681,7 @@ export class RoadScreen extends BaseScreen {
 
         this.loadedCars = loaded;
         this.ready = loaded.length > 0;
-        console.log(`[Road] Loaded ${loaded.length} car sprites, ${blocks.length} street blocks`);
+        console.log(`[Street] Loaded ${loaded.length} car sprites, ${blocks.length} street blocks`);
     }
 
     /**
@@ -1569,7 +1569,7 @@ export class RoadScreen extends BaseScreen {
 
     /**
      * Draws the repeating building blocks together with the procedural
-     * lawn, picket fence, sidewalk, two-lane road, curbs, and bottom grass.
+     * lawn, picket fence, sidewalk, two-lane street, curbs, and bottom grass.
      *
      * @param ctx    - canvas context
      * @param layout - current layout
@@ -1617,9 +1617,9 @@ export class RoadScreen extends BaseScreen {
         }
 
         fill(0, LAWN_BOTTOM_Y, worldW, SIDEWALK_BOTTOM_Y - LAWN_BOTTOM_Y, SNOW_SIDEWALK_COLOR);
-        fill(0, ROAD_TOP_Y, worldW, ROAD_BOTTOM_Y - ROAD_TOP_Y, ROAD_COLOR);
+        fill(0, STREET_TOP_Y, worldW, STREET_BOTTOM_Y - STREET_TOP_Y, STREET_COLOR);
 
-        const slushCenterY = ROAD_DASH_TOP_Y + ROAD_DASH_HEIGHT / 2;
+        const slushCenterY = STREET_DASH_TOP_Y + STREET_DASH_HEIGHT / 2;
         ctx.beginPath();
         for (let x = 0; x <= worldW + 8; x += 8) {
             const wx = Math.min(x, worldW);
@@ -1631,27 +1631,27 @@ export class RoadScreen extends BaseScreen {
             ctx.lineTo(x * scale, (slushCenterY + Math.max(0.4, half)) * scale);
         }
         ctx.closePath();
-        ctx.fillStyle = ROAD_SLUSH_COLOR;
+        ctx.fillStyle = STREET_SLUSH_COLOR;
         ctx.fill();
 
-        ctx.fillStyle = ROAD_DASH_COLOR;
-        for (let x = -ROAD_DASH_PERIOD + 20; x < worldW + ROAD_DASH_PERIOD; x += ROAD_DASH_PERIOD) {
+        ctx.fillStyle = STREET_DASH_COLOR;
+        for (let x = -STREET_DASH_PERIOD + 20; x < worldW + STREET_DASH_PERIOD; x += STREET_DASH_PERIOD) {
             ctx.fillRect(
                 x * scale,
-                ROAD_DASH_TOP_Y * scale,
-                ROAD_DASH_LENGTH * scale,
-                ROAD_DASH_HEIGHT * scale,
+                STREET_DASH_TOP_Y * scale,
+                STREET_DASH_LENGTH * scale,
+                STREET_DASH_HEIGHT * scale,
             );
         }
 
-        fill(0, ROAD_BOTTOM_Y, worldW, WORLD_HEIGHT - ROAD_BOTTOM_Y, SNOW_GROUND_COLOR);
+        fill(0, STREET_BOTTOM_Y, worldW, WORLD_HEIGHT - STREET_BOTTOM_Y, SNOW_GROUND_COLOR);
         fill(0, BOTTOM_GRASS_DARK_END_Y, worldW, WORLD_HEIGHT - BOTTOM_GRASS_DARK_END_Y, SNOW_SHADE_COLOR);
 
         this._drawSnowBanks(ctx, layout);
     }
 
     /**
-     * Draws plowed snow-bank drifts along the top and bottom road edges.
+     * Draws plowed snow-bank drifts along the top and bottom street edges.
      *
      * @param ctx    - canvas context
      * @param layout - current layout
@@ -1660,16 +1660,16 @@ export class RoadScreen extends BaseScreen {
         const scale = layout.scale;
         const worldW = layout.worldW;
         const step = 6;
-        const topAnchor = ROAD_TOP_Y - 5;
+        const topAnchor = STREET_TOP_Y - 5;
         const topDepth = (x: number): number =>
             4.5 + 3.2 * Math.sin(x / 44 + 0.7) + 1.8 * Math.sin(x / 18 + 2.1);
 
         ctx.beginPath();
         ctx.moveTo(0, topAnchor * scale);
-        ctx.lineTo(0, (ROAD_TOP_Y + topDepth(0)) * scale);
+        ctx.lineTo(0, (STREET_TOP_Y + topDepth(0)) * scale);
         for (let x = step; x <= worldW + step; x += step) {
             const wx = Math.min(x, worldW);
-            ctx.lineTo(wx * scale, (ROAD_TOP_Y + topDepth(wx)) * scale);
+            ctx.lineTo(wx * scale, (STREET_TOP_Y + topDepth(wx)) * scale);
         }
         ctx.lineTo(worldW * scale, topAnchor * scale);
         ctx.closePath();
@@ -1679,7 +1679,7 @@ export class RoadScreen extends BaseScreen {
         ctx.beginPath();
         for (let x = 0; x <= worldW + step; x += step) {
             const wx = Math.min(x, worldW);
-            const y = (ROAD_TOP_Y + topDepth(wx) + 0.8) * scale;
+            const y = (STREET_TOP_Y + topDepth(wx) + 0.8) * scale;
             if (x === 0) {
                 ctx.moveTo(wx * scale, y);
             } else {
@@ -1690,16 +1690,16 @@ export class RoadScreen extends BaseScreen {
         ctx.lineWidth = Math.max(1, 1.6 * scale);
         ctx.stroke();
 
-        const bottomAnchor = ROAD_BOTTOM_Y - 2;
+        const bottomAnchor = STREET_BOTTOM_Y - 2;
         const bottomDepth = (x: number): number =>
             9 + 3.4 * Math.sin(x / 51 + 2.4) + 1.9 * Math.sin(x / 22 + 0.5);
 
         ctx.beginPath();
         ctx.moveTo(0, bottomAnchor * scale);
-        ctx.lineTo(0, (ROAD_BOTTOM_Y + bottomDepth(0)) * scale);
+        ctx.lineTo(0, (STREET_BOTTOM_Y + bottomDepth(0)) * scale);
         for (let x = step; x <= worldW + step; x += step) {
             const wx = Math.min(x, worldW);
-            ctx.lineTo(wx * scale, (ROAD_BOTTOM_Y + bottomDepth(wx)) * scale);
+            ctx.lineTo(wx * scale, (STREET_BOTTOM_Y + bottomDepth(wx)) * scale);
         }
         ctx.lineTo(worldW * scale, bottomAnchor * scale);
         ctx.closePath();

@@ -33,15 +33,15 @@ export enum ScreenType {
     /** Fish tank: cute cartoon fish swimming in a bubbling aquarium (Canvas2D). */
     Aquarium = 'aquarium',
 
-    /** Road scene: calm highway background with 25 vehicles in both lanes. */
-    Road = 'road',
+    /** Street scene: calm winter neighborhood street with 29 vehicles in both lanes. */
+    Street = 'street',
 }
 
 /** All scene types, in the order shown in the QuickPick picker. */
 export const SCENE_TYPES: readonly ScreenType[] = [
     ScreenType.SkyPilot,
     ScreenType.Aquarium,
-    ScreenType.Road,
+    ScreenType.Street,
     ScreenType.Stars,
 ];
 

@@ -29,14 +29,14 @@
         <canvas id="canvas"></canvas>
     </div>
     <script>
-        // ===== Reads the screen from the query string: ?screen=stars | ?screen=sky-pilot | ?screen=aquarium | ?screen=road =====
+        // ===== Reads the screen from the query string: ?screen=stars | ?screen=sky-pilot | ?screen=aquarium | ?screen=street =====
         (function () {
             const params = new URLSearchParams(window.location.search);
             // Default matches the extension's default: sky-pilot.
             const screen = params.get('screen') || 'sky-pilot';
 
             // Valid types (mirrors src/host/ScenePanel.ts VALID_SCENE_TYPES)
-            const valid = ['stars', 'sky-pilot', 'aquarium', 'road'];
+            const valid = ['stars', 'sky-pilot', 'aquarium', 'street'];
             window.__SCREEN_TYPE__ = valid.includes(screen) ? screen : 'sky-pilot';
 
             // Assets folder — used by screens that load images (owl, planes).
@@ -45,6 +45,6 @@
         })();
     </script>
     <!-- Load the REAL compiled webview bundle (cache-busted for fresh builds) -->
-    <script src="dist/panel.js?v=20"></script>
+    <script src="dist/panel.js?v=21"></script>
 </body>
 </html>
