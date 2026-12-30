@@ -149,11 +149,9 @@ const WHEEL_TIRE_COLOR = '#404858';
 const WHEEL_HUB_COLOR = '#ecedf2';
 const WHEEL_SPOKE_COLOR = '#404858';
 
-/** Road edge / divider positions used by the fallback background. */
+/** Road edge positions used by the fallback background. */
 const FALLBACK_HORIZON_Y = 308;
-const FALLBACK_ROAD_TOP_Y = 362;
-const FALLBACK_ROAD_BOTTOM_Y = 441;
-const FALLBACK_DIVIDER_Y = 391.5;
+const FALLBACK_ROAD_TOP_Y = 412;
 
 /** Fallback colors used while the background is loading or unavailable. */
 const FALLBACK_SKY_TOP = '#4aa3df';
@@ -189,13 +187,13 @@ interface LaneConfig {
 const LANES: Record<Lane, LaneConfig> = {
     upper: {
         direction: -1,
-        groundY: 389.5,
-        spriteScale: 0.092,
+        groundY: 412,
+        spriteScale: 0.13,
         speedBgPxPerMs: 0.06,
     },
     lower: {
         direction: 1,
-        groundY: 433,
+        groundY: 416,
         spriteScale: 0.14,
         speedBgPxPerMs: 0.075,
     },
@@ -1013,15 +1011,10 @@ export class RoadScreen extends BaseScreen {
         ctx.fillStyle = FALLBACK_GRASS;
         ctx.fillRect(0, y(FALLBACK_HORIZON_Y), canvasW, canvasH - y(FALLBACK_HORIZON_Y));
         ctx.fillStyle = FALLBACK_ASPHALT;
-        ctx.fillRect(0, y(FALLBACK_ROAD_TOP_Y), canvasW, y(FALLBACK_ROAD_BOTTOM_Y) - y(FALLBACK_ROAD_TOP_Y));
+        ctx.fillRect(0, y(FALLBACK_ROAD_TOP_Y), canvasW, canvasH - y(FALLBACK_ROAD_TOP_Y));
         ctx.fillStyle = FALLBACK_ROAD_LINE;
         const lineH = Math.max(1, 2 * layout.scale);
-        const dashW = 60 * layout.scale;
-        const gapW = 60 * layout.scale;
-        const dividerY = y(FALLBACK_DIVIDER_Y) - lineH / 2;
-        for (let x = 0; x < canvasW; x += dashW + gapW) {
-            ctx.fillRect(x, dividerY, dashW, lineH);
-        }
+        ctx.fillRect(0, y(FALLBACK_ROAD_TOP_Y) - lineH, canvasW, lineH);
     }
 
     /**
