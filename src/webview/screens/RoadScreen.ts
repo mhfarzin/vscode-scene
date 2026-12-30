@@ -325,12 +325,12 @@ const CAR_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
     [{ x: 0.1761, y: 0.8364, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8364, r: 0.0985, hub: 0.0303 }],
 ];
 
-/** Normalized wheel metadata for the four motorbike sprites. */
+/** Normalized wheel metadata for the four motorbike sprites (all face right). */
 const BIKE_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
     [{ x: 0.1759, y: 0.8852, r: 0.1034, hub: 0.0428 }, { x: 0.8931, y: 0.8852, r: 0.1034, hub: 0.0428 }],
-    [{ x: 0.1281, y: 0.8889, r: 0.124, hub: 0.0521 }, { x: 0.7893, y: 0.8889, r: 0.124, hub: 0.0521 }],
+    [{ x: 0.2107, y: 0.8889, r: 0.124, hub: 0.0521 }, { x: 0.8719, y: 0.8889, r: 0.124, hub: 0.0521 }],
     [{ x: 0.1699, y: 0.8889, r: 0.1456, hub: 0.0612 }, { x: 0.8786, y: 0.8889, r: 0.1456, hub: 0.0612 }],
-    [{ x: 0.1343, y: 0.8556, r: 0.1157, hub: 0.0486 }, { x: 0.8321, y: 0.8852, r: 0.1157, hub: 0.0486 }],
+    [{ x: 0.1679, y: 0.8852, r: 0.1157, hub: 0.0486 }, { x: 0.8657, y: 0.8556, r: 0.1157, hub: 0.0486 }],
 ];
 
 /** Combined wheel metadata aligned with `VEHICLE_FILES`. */
@@ -381,19 +381,16 @@ const CAR_SIZE_SCALES: readonly number[] = [
 ];
 
 /** Per-vehicle size multipliers for the four motorbikes (same height as cars). */
-const BIKE_SIZE_SCALES: readonly number[] = [1.5, 1.5, 1.5, 1.5];
+const BIKE_SIZE_SCALES: readonly number[] = [1.3, 1.3, 1.3, 1.3];
 
 /** Combined size scales aligned with `VEHICLE_FILES`. */
 const VEHICLE_SIZE_SCALES: readonly number[] = [...CAR_SIZE_SCALES, ...BIKE_SIZE_SCALES];
 
-/** Bikes 2 and 4 face left in their source artwork; 1 and 3 face right. */
-const VEHICLE_FACES_LEFT: readonly boolean[] = [
-    ...Array.from({ length: CAR_COUNT }, () => false),
-    false,
-    true,
-    false,
-    true,
-];
+/** All current sprites face right; flag kept for future left-facing sources. */
+const VEHICLE_FACES_LEFT: readonly boolean[] = Array.from(
+    { length: CAR_COUNT + BIKE_COUNT },
+    () => false,
+);
 
 /** A loaded car image paired with its wheel metadata and size multiplier. */
 interface LoadedCar {

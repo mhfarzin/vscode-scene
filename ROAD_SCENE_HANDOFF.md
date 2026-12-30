@@ -62,8 +62,9 @@ continuing on another machine.
 - Motorbikes come from the four `~/Downloads/motor/*` EPS files, extracted by
   background palette flood-fill + connected-component isolation, downscaled
   to height 135px, with normalized wheel specs, snow overlays
-  (`snow/bike-snow-1..4.png`), and 3× spawn weight (`VEHICLE_WEIGHTS`). Bikes
-  2 and 4 face left in source art (`VEHICLE_FACES_LEFT`).
+  (`snow/bike-snow-1..4.png`), and 3× spawn weight (`VEHICLE_WEIGHTS`). All
+  four bike sprites now face right; mirrored bike 2/4 wheel specs are
+  normalized accordingly.
 - At most **3 active cars** at a time (`MAX_ACTIVE_CARS = 3`, max 2 per lane),
   with safe spawn gaps and same-lane car-following slowdown so cars never
   collide. Both lanes allow opposite travel directions:
