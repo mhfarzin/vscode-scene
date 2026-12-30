@@ -7,7 +7,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ## [Unreleased]
 
 ### Added
-- **New Road scene** — a scenic highway background with 29 cartoon vehicles
+- **New Road scene** — a scenic highway background with 25 cartoon vehicles
   (cars, taxis, vans, buses, trucks, and more) taking turns in both lanes,
   with at most one or two cars on the road at once. Vehicles enter and exit
   smoothly, cycle through a no-repeat shuffled deck, and feature animated

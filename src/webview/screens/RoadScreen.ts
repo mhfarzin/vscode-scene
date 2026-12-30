@@ -3,8 +3,8 @@
  * ---------------------------------------------------------------------------
  * A pure Canvas2D scene featuring:
  *   1. A landscape highway background (`assets/screens/road/background.jpg`)
- *   2. Up to two active cartoon vehicles at a time, drawn from all 29
- *      extracted sprites (`assets/screens/road/car-1..29.png`)
+ *   2. Up to two active cartoon vehicles at a time, drawn from all 25
+ *      extracted sprites (`assets/screens/road/car-1..25.png`)
  *
  * The background is scaled to COVER the canvas (aspect ratio preserved,
  * centered and cropped on the overflowing axis) so the road always spans
@@ -14,7 +14,7 @@
  * Traffic is calm: at most `MAX_ACTIVE_CARS` (2) cars are on the road at
  * once, one per lane, so they can never collide. Each car enters from
  * off-screen, drives across, and leaves. A shuffled deck cycles through all
- * 29 sprites without repeats until every car has appeared.
+ * 25 sprites without repeats until every car has appeared.
  *
  * Natural motion:
  *   - Wheel overlays (tire + hub + rotating spokes) rotate by
@@ -66,10 +66,10 @@ const BACKGROUND_FILE = 'screens/road/background.jpg';
 const BACKGROUND_WIDTH = 1920;
 const BACKGROUND_HEIGHT = 480;
 
-/** Number of car sprites available after removing the excavator. */
-const CAR_COUNT = 29;
+/** Number of car sprites available in the road scene. */
+const CAR_COUNT = 25;
 
-/** Paths of all car sprites, in `car-1..car-29` order. */
+/** Paths of all car sprites, in `car-1..car-25` order. */
 const CAR_FILES: readonly string[] = Array.from(
     { length: CAR_COUNT },
     (_, index) => `screens/road/car-${index + 1}.png`,
@@ -231,7 +231,6 @@ const CAR_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
     [{ x: 0.1913, y: 0.8520, r: 0.0985, hub: 0.0303 }, { x: 0.8049, y: 0.8520, r: 0.0985, hub: 0.0303 }],
     [{ x: 0.2405, y: 0.8364, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8364, r: 0.0985, hub: 0.0303 }],
     [{ x: 0.1634, y: 0.8471, r: 0.1004, hub: 0.0335 }, { x: 0.8307, y: 0.8471, r: 0.1004, hub: 0.0335 }],
-    [{ x: 0.2065, y: 0.7787, r: 0.1538, hub: 0.0688 }, { x: 0.7733, y: 0.7787, r: 0.1538, hub: 0.0688 }],
     [{ x: 0.1647, y: 0.7930, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.7930, r: 0.1020, hub: 0.0333 }],
     [{ x: 0.1824, y: 0.8030, r: 0.1000, hub: 0.0333 }, { x: 0.7980, y: 0.8030, r: 0.1000, hub: 0.0333 }],
     [{ x: 0.1647, y: 0.8610, r: 0.1000, hub: 0.0333 }, { x: 0.3647, y: 0.8610, r: 0.1000, hub: 0.0333 }, { x: 0.8314, y: 0.8610, r: 0.1000, hub: 0.0333 }],
@@ -239,14 +238,11 @@ const CAR_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
     [{ x: 0.1647, y: 0.8620, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.8620, r: 0.1020, hub: 0.0333 }],
     [{ x: 0.1647, y: 0.8610, r: 0.1000, hub: 0.0333 }, { x: 0.8314, y: 0.8610, r: 0.1000, hub: 0.0333 }],
     [{ x: 0.1921, y: 0.8477, r: 0.1074, hub: 0.0331 }, { x: 0.7872, y: 0.8477, r: 0.1074, hub: 0.0331 }],
-    [{ x: 0.1439, y: 0.9226, r: 0.0644, hub: 0.0152 }, { x: 0.3049, y: 0.9226, r: 0.0644, hub: 0.0152 }, { x: 0.6117, y: 0.9226, r: 0.0644, hub: 0.0152 }, { x: 0.8693, y: 0.9226, r: 0.0644, hub: 0.0152 }],
     [{ x: 0.1647, y: 0.8579, r: 0.1000, hub: 0.0333 }, { x: 0.8314, y: 0.8579, r: 0.1000, hub: 0.0333 }],
     [{ x: 0.2405, y: 0.8648, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8648, r: 0.0985, hub: 0.0303 }],
     [{ x: 0.1721, y: 0.8471, r: 0.1032, hub: 0.0344 }, { x: 0.8239, y: 0.8471, r: 0.1032, hub: 0.0344 }],
     [{ x: 0.1647, y: 0.8172, r: 0.1020, hub: 0.0333 }, { x: 0.8314, y: 0.8172, r: 0.1020, hub: 0.0333 }],
     [{ x: 0.1761, y: 0.8364, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8364, r: 0.0985, hub: 0.0303 }],
-    [{ x: 0.2314, y: 0.7471, r: 0.1667, hub: 0.0647 }, { x: 0.7647, y: 0.7471, r: 0.1667, hub: 0.0647 }],
-    [{ x: 0.1269, y: 0.8115, r: 0.1288, hub: 0.0795 }, { x: 0.8693, y: 0.8115, r: 0.1288, hub: 0.0795 }],
 ];
 
 /** A loaded car image paired with its wheel metadata. */
@@ -364,7 +360,7 @@ interface SceneLayout {
 
 /**
  * RoadScreen — a Canvas2D scene showing a calm highway with at most two
- * active vehicles (drawn from all 29 extracted sprites), rolling wheels,
+ * active vehicles (drawn from all 25 extracted sprites), rolling wheels,
  * speed variation, passing slowdowns, dust, and exhaust smoke.
  */
 export class RoadScreen extends BaseScreen {
@@ -427,7 +423,7 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Loads the road background and all 29 car sprites.
+     * Loads the road background and all 25 car sprites.
      * A car is skipped if its image fails to load.
      */
     private async _loadAssets(): Promise<void> {

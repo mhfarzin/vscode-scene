@@ -28,13 +28,14 @@ continuing on another machine.
 
 - Landscape highway background: `assets/screens/road/background.jpg`
   (1920×480, scaled with cover-fit, centered).
-- Source sprites: 29 cartoon vehicles in `assets/screens/road/car-1.png`
-  through `car-29.png`. The tracked excavator was removed.
+- Source sprites: 25 cartoon vehicles in `assets/screens/road/car-1.png`
+  through `car-25.png`. The tracked excavator and four additional vehicles
+  (old indices 14, 22, 28, 29) were removed and the rest renumbered.
 - At most **2 active cars** at a time, one per lane, so cars never collide.
   Both lanes allow opposite travel directions:
   - upper lane: left-moving (sprite flipped), farther/smaller
   - lower lane: right-moving, nearer/larger
-- A shuffled no-repeat deck cycles through all 29 vehicles, with random
+- A shuffled no-repeat deck cycles through all 25 vehicles, with random
   spawn delays (1.6–3.8s while a slot is free).
 - Each lane uses one uniform `spriteScale` for all cars so relative vehicle
   sizes match the source artwork (compact cars stay low, trucks/buses tall):
@@ -141,7 +142,7 @@ If sprite assets are replaced or resized, re-check `spriteScale` and
 
 - Verify the Road scene inside the real VS Code Webview (not only
   `test.html`), including live-switching away/back and sidebar resizing.
-- Visually verify wheel overlay alignment on all 29 sprites (especially the
+- Visually verify wheel overlay alignment on all 25 sprites (especially the
   large-wheel pickup/SUV/buggy and multi-axle trucks/car carrier).
 - Add automated checks if desired: asset existence/count, `SCENE_TYPES`
   sync with `package.json`, and maybe a canvas snapshot test.

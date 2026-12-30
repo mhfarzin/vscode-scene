@@ -33,7 +33,7 @@ export enum ScreenType {
     /** Fish tank: cute cartoon fish swimming in a bubbling aquarium (Canvas2D). */
     Aquarium = 'aquarium',
 
-    /** Road scene: calm highway background with 29 vehicles in both lanes. */
+    /** Road scene: calm highway background with 25 vehicles in both lanes. */
     Road = 'road',
 }
 
