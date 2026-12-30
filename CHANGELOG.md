@@ -4,6 +4,28 @@ All notable changes to the "vscode-scene" extension will be documented in this f
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [Unreleased]
+
+### Added
+- **New Street scene** — a responsive modular neighborhood streetscape with 29
+  cartoon vehicles (25 cars, taxis, vans, buses, trucks, and 4 motorbike
+  riders weighted 3×) taking turns in both lanes, with up to 3 vehicles on
+  the street at once (safe spacing and car-following). Buildings,
+  and trees are extracted from the Vecteezy houses EPS and repeated
+  to fill any viewport width (about 3 buildings narrow, 10+ wide), with
+  procedural sky, hills, picket fence, and street. Winter weather adds gently
+  falling snow with varied flake shapes, snow-covered lawns, snow-capped
+  layered hills, plowed snowbanks along both street edges, and snow settled on
+  trees, rooftops, and vehicles.
+  Vehicles enter and exit
+  smoothly, cycle through a no-repeat shuffled deck, and feature animated
+  rolling wheels, gentle speed variation, passing slowdowns with brake-light
+  glow, suspension bob, rear-wheel dust, exhaust smoke, and soft ground
+  shadows. Occasional flapping birds add ambient life. Vehicle sprites are
+  extracted from the vector source at high
+  resolution for crisp edges, and each of the 25 vehicles has a tuned
+  relative size scale so proportions match real-world vehicle sizes.
+
 ## [1.1.0] - 2026-08-27
 
 ### Added

@@ -29,7 +29,7 @@
         <canvas id="canvas"></canvas>
     </div>
     <script>
-        // ===== Reads the screen from the query string: ?screen=stars | ?screen=sky-pilot | ?screen=aquarium | ?screen=clock =====
+        // ===== Reads the screen from the query string: ?screen=stars | ?screen=sky-pilot | ?screen=aquarium | ?screen=street | ?screen=clock =====
         // Optional clock testing params: ?language=fa-IR & ?elapsed=83 (minutes worked)
         (function () {
             const params = new URLSearchParams(window.location.search);
@@ -37,7 +37,7 @@
             const screen = params.get('screen') || 'sky-pilot';
 
             // Valid types (mirrors SCENE_TYPES in src/common/scenes.ts)
-            const valid = ['stars', 'sky-pilot', 'aquarium', 'clock'];
+            const valid = ['stars', 'sky-pilot', 'aquarium', 'street', 'clock'];
             window.__SCREEN_TYPE__ = valid.includes(screen) ? screen : 'sky-pilot';
 
             // Clock language (mirrors the host-injected __CLOCK_LANGUAGE__).
@@ -51,7 +51,7 @@
             window.__ASSETS_BASE_URI__ = new URL('./assets/', window.location.href).href;
         })();
     </script>
-    <!-- Load the REAL compiled webview bundle -->
-    <script src="dist/panel.js"></script>
+    <!-- Load the REAL compiled webview bundle (cache-busted for fresh builds) -->
+    <script src="dist/panel.js?v=21"></script>
 </body>
 </html>

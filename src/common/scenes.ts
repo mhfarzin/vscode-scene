@@ -35,12 +35,16 @@ export enum ScreenType {
 
     /** Clean analog clock with a localized date (Canvas2D). */
     Clock = 'clock',
+
+    /** Street scene: calm winter neighborhood street with 29 vehicles in both lanes. */
+    Street = 'street',
 }
 
 /** All scene types, in the order shown in the QuickPick picker. */
 export const SCENE_TYPES: readonly ScreenType[] = [
     ScreenType.SkyPilot,
     ScreenType.Aquarium,
+    ScreenType.Street,
     ScreenType.Stars,
     ScreenType.Clock,
 ];

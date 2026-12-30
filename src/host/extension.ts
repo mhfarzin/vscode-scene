@@ -99,6 +99,7 @@ export function activate(context: vscode.ExtensionContext) {
         const sceneLabels: Record<string, string> = {
             'sky-pilot': 'Sky Pilot',
             'aquarium': 'Aquarium',
+            'street': 'Street',
             'stars': 'Stars',
             'clock': 'Clock',
         };

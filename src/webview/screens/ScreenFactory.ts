@@ -15,6 +15,7 @@ import { StarsScreen } from './StarsScreen';
 import { SkyPilotScreen } from './SkyPilotScreen';
 import { AquariumScreen } from './AquariumScreen';
 import { ClockScreen } from './ClockScreen';
+import { StreetScreen } from './StreetScreen';
 
 /**
  * Creates a screen instance for the given configuration.
@@ -39,6 +40,9 @@ export function createScreen(
 
         case ScreenType.Clock:
             return new ClockScreen(canvas, config);
+
+        case ScreenType.Street:
+            return new StreetScreen(canvas, config);
 
         // Unknown type → fall back to the default Stars screen.
         default:

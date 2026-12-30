@@ -22,12 +22,14 @@ suite('scenes', () => {
         assert.strictEqual(ScreenType.SkyPilot, 'sky-pilot');
         assert.strictEqual(ScreenType.Aquarium, 'aquarium');
         assert.strictEqual(ScreenType.Clock, 'clock');
+        assert.strictEqual(ScreenType.Street, 'street');
     });
 
     test('SCENE_TYPES lists every screen, in picker order', () => {
         assert.deepStrictEqual([...SCENE_TYPES], [
             ScreenType.SkyPilot,
             ScreenType.Aquarium,
+            ScreenType.Street,
             ScreenType.Stars,
             ScreenType.Clock,
         ]);
