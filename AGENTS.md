@@ -8,7 +8,7 @@ Users can switch between different self-contained screens (Stars, SkyPilot, Aqua
 - **Extension Host (`src/host/`)**: Node.js environment. Registers commands, the WebviewViewProvider, and status-bar items.
 - **Webview UI (`src/webview/`)**: Browser-like sandbox. Handles all rendering, animations, and screen logic.
 - **Shared (`src/common/`)**: Framework-agnostic constants/helpers imported by BOTH host and webview (e.g. the `ScreenType` enum & scene list, `getNonce()` for CSP). Must NOT import `vscode` or reference the DOM.
-- **Communication**: The Webview receives HTML/JS from the host. Assets are loaded via `window.__ASSETS_BASE_URI__`. Settings are read in the host and pushed to the webview via `postMessage`. `ScenePanel.ts` injects `window.__SCREEN_TYPE__` for the initial scene; later changes arrive through the `screenType` message. Scenes also load their sprites from `assets/screens/<scene>/...` relative to `__ASSETS_BASE_URI__`.
+- **Communication**: The Webview receives HTML/JS from the host. Assets are loaded via `window.__ASSETS_BASE_URI__`. Settings are read in the host and pushed to the webview via `postMessage`. `ScenePanel.ts` injects `window.__SCREEN_TYPE__` for the initial scene; later changes arrive through the `screenType` message. It also injects `__CLOCK_LANGUAGE__` (from `vscode-scene.clockLanguage`) and `__SESSION_STARTED_AT__` (extension activation time) for the Clock screen; changing `clockLanguage` reloads the webview HTML. Scenes load their sprites from `assets/screens/<scene>/...` relative to `__ASSETS_BASE_URI__`.
 - **Webview security (CSP)**: `ScenePanel.ts` injects a Content-Security-Policy with a per-view nonce (`getNonce()` from `src/common/nonce.ts`) so only the extension's own inline scripts/styles and `panel.js` can run. `style-src`/`script-src` use the nonce; `img-src` allows extension assets + `data:` (Aquarium splits sprites via `canvas.toDataURL()`); `connect-src` allows `cspSource` for DevTools source maps. Webpack keeps everything in ONE bundle (`splitChunks: false`, `dynamicImportMode: 'eager'`) so no async chunk bypasses the CSP nonce.
 
 ### Scene-Switching Flow (IMPORTANT)
@@ -60,7 +60,8 @@ src/
 │   │   ├── StarsScreen.ts    # Pure Canvas2D implementation (twinkling stars + animated birds)
 │   │   ├── SkyPilotScreen.ts # Pure Canvas2D implementation (clouds + airplanes)
 │   │   ├── AquariumScreen.ts # Pure Canvas2D implementation (sprite split tails, 6 fish sprites)
-│   │   └── StreetScreen.ts   # Pure Canvas2D responsive streetscape + 29 vehicles, effects, wheels
+│   │   ├── StreetScreen.ts   # Pure Canvas2D responsive streetscape + 29 vehicles, effects, wheels
+│   │   └── ClockScreen.ts    # Pure Canvas2D implementation (wall background, clock + localized date + session timer)
 │   └── utils/
 │       ├── random.ts         # BalancedDeck: prevents random clustering (used for bird-type selection)
 │       └── gif.ts            # Dependency-free GIF decoder (client-side, no deps)
@@ -70,8 +71,9 @@ assets/
 ├── screens/stars/            # Random birds: black PNG frames + 3 animated GIFs (brown/cute/parrot)
 ├── screens/sky-pilot/        # Airplane propeller frames (PNGs)
 ├── screens/aquarium/         # Tiled background + 6 fish sprites (PNGs)
-└── screens/street/           # car-1..25.png, bike-1..4.png, snow/*, blocks/block-1..8.png, blocks/block-snow-1..8.png
-test.html                     # Standalone test page loading dist/panel.js (?screen=stars|sky-pilot|aquarium|street)
+├── screens/street/           # car-1..25.png, bike-1..4.png, snow/*, blocks/block-1..8.png, blocks/block-snow-1..8.png
+└── screens/clock/            # Wall background image (wall.png, fallback = cream gradient)
+test.html                     # Standalone test page loading dist/panel.js (?screen=stars|sky-pilot|aquarium|street|clock[&language=..&elapsed=..])
 ```
 
 ## 🖥️ Screen Implementation Guide
@@ -113,6 +115,13 @@ happen.
 - **Vehicles**: `assets/screens/street/car-1..25.png` (extracted from the transportation EPS) plus `bike-1..4.png` (extracted from the four Vecteezy scooter/motorbike EPS files). `CAR_WHEEL_SPECS` + `BIKE_WHEEL_SPECS` store normalized wheel positions/radii, `CAR_SIZE_SCALES` + `BIKE_SIZE_SCALES` store relative sizes, and `GLOBAL_CAR_SIZE_SCALE` boosts all vehicles. Wheel overlay rotation is `distance / radius`. Motorbikes have 3× spawn weight (`VEHICLE_WEIGHTS`). All current sprites face right (`VEHICLE_FACES_LEFT` all false); `_isFlipped()` still supports left-facing source sprites, handling sprite orientation, wheel spin, brake lights, and dust/smoke anchors.
 - **Traffic**: at most `MAX_ACTIVE_CARS = 3` vehicles at once (max 2 per lane), spawned in a shuffled no-repeat car deck with safe same-lane gaps and car-following slowdown; opposite-lane pass slowdown (`MEET_DISTANCE_WORLD`), brake lights, subtle suspension bob, ground shadows, rear-wheel dust, exhaust smoke, falling snow, and occasional flapping birds. All timing is driven by `update(deltaTime)` and delta is clamped to 250ms.
 - **Key tunables** are documented in `STREET_SCENE_HANDOFF.md` and the constants at the top of `StreetScreen.ts`.
+
+### Clock Scene (ClockScreen)
+- Pure Canvas2D analog clock over `assets/screens/clock/wall.png` (async-loaded; cream gradient fallback) with a baked offscreen static layer (backdrop + dial) rebuilt on init/resize — only hands, date windows, and the session UI redraw per frame.
+- Localization: reads `__CLOCK_LANGUAGE__`; formats month/day with `Intl.DateTimeFormat` and elapsed time with `Intl.NumberFormat` (RTL-aware layout). Reads `__SESSION_STARTED_AT__` for the session timer.
+- Top-left icon-only button toggles a popover showing the elapsed time in `HH:MM:SS`.
+- Tunable: `CLOCK_SCALE` in `ClockScreen.ts` scales the dial and all its contents.
+- `test.html` supports `?screen=clock&language=fa-IR&elapsed=83` (`elapsed` in minutes).
 
 ### Canvas2D
 - Use `this.ctx` directly in `render()`.
@@ -169,6 +178,7 @@ Correct examples:
 - `assets/screens/stars/brown-bird.gif`, `cute-bird.gif`, `parrot-bird.gif` (GIF bird types)
 - `assets/screens/aquarium/fish-1.png` … `fish-6.png`
 - `assets/screens/sky-pilot/plane-blue-1.png`, `plane-green-1.png`, … (color + frame)
+- `assets/screens/clock/wall.png`
 - `assets/screens/street/car-1.png` … `car-25.png`
 - `assets/screens/street/blocks/block-1.png` … `block-8.png`, `block-snow-1.png` … `block-snow-8.png`
 - `assets/screens/street/snow/car-snow-1.png` … `car-snow-25.png`
