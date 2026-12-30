@@ -15,7 +15,8 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   glow, suspension bob, rear-wheel dust, exhaust smoke, and soft ground
   shadows. Drifting sky clouds and occasional flapping birds add ambient
   life. Vehicle sprites are extracted from the vector source at high
-  resolution for crisp edges.
+  resolution for crisp edges, and each of the 25 vehicles has a tuned
+  relative size scale so proportions match real-world vehicle sizes.
 
 ## [1.1.0] - 2026-08-27
 

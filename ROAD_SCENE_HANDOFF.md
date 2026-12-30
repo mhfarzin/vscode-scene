@@ -37,10 +37,13 @@ continuing on another machine.
   - lower lane: right-moving, nearer/larger
 - A shuffled no-repeat deck cycles through all 25 vehicles, with random
   spawn delays (1.6–3.8s while a slot is free).
-- Each lane uses one uniform `spriteScale` for all cars so relative vehicle
-  sizes match the source artwork (compact cars stay low, trucks/buses tall):
-  - upper: `groundY = 389.5`, `spriteScale = 0.1123`
-  - lower: `groundY = 433`, `spriteScale = 0.1685`
+- Each lane has a base `spriteScale` for a standard car, and every vehicle
+  multiplies it by its own `CAR_SIZE_SCALES` entry so real-world proportions
+  look natural (compacts < 1, vans/pickups ~1.1–1.3, trucks/buses > 1.3):
+  - upper: `groundY = 389.5`, base `spriteScale = 0.092`
+  - lower: `groundY = 433`, base `spriteScale = 0.14`
+  - These values are tuned so the largest scaled vehicles (buses, trucks,
+    tow crane) still fit within their lane bands with the road background.
   - These values assume the current high-resolution PNG assets.
 
 ### Motion & effects
@@ -131,7 +134,8 @@ was already untracked before this branch work).
 - `DUST_EMIT_INTERVAL`, `SMOKE_INTERVAL_MIN/MAX`, `MAX_PARTICLES`
 - `MAX_CLOUDS`, `CLOUD_DRIFT_MIN/MAX`
 - `MAX_BIRDS`, `INITIAL_BIRD_DELAY`, `BIRD_SPAWN_DELAY_MIN/MAX`
-- `LANES.{upper,lower}.{groundY,spriteScale,speedBgPxPerMs}`
+- `LANES.{upper,lower}.{groundY,spriteScale,speedBgPxPerMs}` (base scale)
+- `CAR_SIZE_SCALES` (per-vehicle relative size multiplier, 1 = standard car)
 - `CAR_WHEEL_SPECS` (normalized wheel positions/radii per sprite index)
 - `TRACK_HALF_WIDTH_BG` (off-screen entry/exit margin)
 

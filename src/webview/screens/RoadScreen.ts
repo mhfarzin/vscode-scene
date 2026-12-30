@@ -182,21 +182,21 @@ interface LaneConfig {
 }
 
 /**
- * Per-lane road geometry. Every car in a lane uses the SAME `spriteScale`,
- * so relative vehicle sizes match the original icon set (compact cars stay
- * low, buses and trucks stay tall) instead of being stretched to one height.
+ * Per-lane road geometry. The lane's `spriteScale` is the base scale for a
+ * standard car; each vehicle multiplies it by its own `CAR_SIZE_SCALES`
+ * entry to restore realistic relative proportions.
  */
 const LANES: Record<Lane, LaneConfig> = {
     upper: {
         direction: -1,
         groundY: 389.5,
-        spriteScale: 0.1123,
+        spriteScale: 0.092,
         speedBgPxPerMs: 0.06,
     },
     lower: {
         direction: 1,
         groundY: 433,
-        spriteScale: 0.1685,
+        spriteScale: 0.14,
         speedBgPxPerMs: 0.075,
     },
 };
@@ -245,10 +245,45 @@ const CAR_WHEEL_SPECS: readonly (readonly WheelSpec[])[] = [
     [{ x: 0.1761, y: 0.8364, r: 0.0985, hub: 0.0303 }, { x: 0.8201, y: 0.8364, r: 0.0985, hub: 0.0303 }],
 ];
 
-/** A loaded car image paired with its wheel metadata. */
+/**
+ * Per-vehicle relative size multiplier (1 = standard car). The source icon
+ * set draws every vehicle at a similar pixel width, so this restores
+ * real-world proportions: compact cars < 1, vans/pickups around 1.1–1.3,
+ * and heavy trucks/buses > 1.3.
+ */
+const CAR_SIZE_SCALES: readonly number[] = [
+    0.94, // car-1  red sports car
+    0.92, // car-2  yellow convertible
+    0.95, // car-3  white compact MPV
+    1.0, // car-4  blue small van
+    1.05, // car-5  silver minivan
+    0.9, // car-6  red hatchback
+    0.9, // car-7  green hatchback
+    0.95, // car-8  dark gray compact SUV
+    1.05, // car-9  purple wagon
+    1.0, // car-10 yellow taxi
+    1.08, // car-11 green SUV
+    1.12, // car-12 green boxy 4x4
+    1.24, // car-13 white/blue delivery van
+    1.15, // car-14 green pickup
+    0.86, // car-15 red beetle
+    1.45, // car-16 yellow dump truck
+    1.25, // car-17 red tow truck
+    1.45, // car-18 yellow cement mixer
+    1.3, // car-19 yellow utility truck
+    1.45, // car-20 horse transporter
+    1.3, // car-21 gray/white minibus
+    1.18, // car-22 police van
+    1.0, // car-23 police car
+    1.75, // car-24 green city bus
+    1.82, // car-25 red/white coach bus
+];
+
+/** A loaded car image paired with its wheel metadata and size multiplier. */
 interface LoadedCar {
     img: HTMLImageElement;
     wheels: readonly WheelSpec[];
+    sizeScale: number;
 }
 
 /** Runtime state for one moving car. */
@@ -282,6 +317,8 @@ interface CarState {
     bobPhase: number;
     /** Smoothed brake-light intensity (0 = off, 1 = full glow). */
     brake: number;
+    /** Per-vehicle relative size multiplier (1 = standard car). */
+    sizeScale: number;
 }
 
 /** One soft circle making up a drifting sky cloud. */
@@ -440,7 +477,11 @@ export class RoadScreen extends BaseScreen {
         for (let index = 0; index < CAR_FILES.length; index++) {
             try {
                 const img = await this._loadImage(CAR_FILES[index]);
-                loaded.push({ img, wheels: CAR_WHEEL_SPECS[index] ?? [] });
+                loaded.push({
+                    img,
+                    wheels: CAR_WHEEL_SPECS[index] ?? [],
+                    sizeScale: CAR_SIZE_SCALES[index] ?? 1,
+                });
             } catch (err) {
                 console.error(`[Road] Failed to load ${CAR_FILES[index]}`, err);
             }
@@ -561,6 +602,7 @@ export class RoadScreen extends BaseScreen {
             nextSmokeIn: SMOKE_INTERVAL_MIN + Math.random() * (SMOKE_INTERVAL_MAX - SMOKE_INTERVAL_MIN),
             bobPhase: Math.random() * Math.PI * 2,
             brake: 0,
+            sizeScale: loaded.sizeScale,
         });
         return true;
     }
@@ -606,7 +648,7 @@ export class RoadScreen extends BaseScreen {
      * @returns draw width/height in px
      */
     private _getCarDrawSize(car: CarState, layout: SceneLayout): { width: number; height: number } {
-        const scale = LANES[car.lane].spriteScale * layout.scale;
+        const scale = LANES[car.lane].spriteScale * car.sizeScale * layout.scale;
         return {
             width: car.img.naturalWidth * scale,
             height: car.img.naturalHeight * scale,
