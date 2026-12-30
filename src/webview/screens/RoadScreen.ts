@@ -129,7 +129,19 @@ const CAR_FILES: readonly string[] = Array.from(
 );
 
 /** Maximum number of cars active on the road at the same time. */
-const MAX_ACTIVE_CARS = 2;
+const MAX_ACTIVE_CARS = 3;
+
+/** Maximum cars allowed in a single lane. */
+const MAX_CARS_PER_LANE = 2;
+
+/** Minimum world-unit gap required ahead of a newly spawned car. */
+const SPAWN_SAFE_GAP_WORLD = 220;
+
+/** World-unit gap below which a following car slows down. */
+const FOLLOW_DISTANCE_WORLD = 170;
+
+/** Slowest multiplier when a car is right behind another in the same lane. */
+const FOLLOW_MIN_FACTOR = 0.35;
 
 /** Min delay (ms) before spawning the next car while a slot is free. */
 const SPAWN_DELAY_MIN = 1600;
@@ -176,11 +188,14 @@ const SMOKE_INTERVAL_MAX = 520;
 /** Hard cap on simultaneous dust/smoke particles. */
 const MAX_PARTICLES = 90;
 
-/** Min cloud drift speed (world units/ms). */
-const CLOUD_DRIFT_MIN = 0.008;
+/** Shared cloud drift speed (world units/ms). */
+const CLOUD_DRIFT_SPEED = 0.012;
 
-/** Max cloud drift speed (world units/ms). */
-const CLOUD_DRIFT_MAX = 0.018;
+/** Minimum horizontal gap between cloud sprites (world units). */
+const CLOUD_MIN_GAP = 55;
+
+/** Extra sky margin at the cycle ends (world units). */
+const CLOUD_CYCLE_MARGIN = 140;
 
 /** Maximum simultaneous birds in the sky. */
 const MAX_BIRDS = 2;
@@ -296,31 +311,31 @@ const GLOBAL_CAR_SIZE_SCALE = 1.3;
  * and heavy trucks/buses > 1.3.
  */
 const CAR_SIZE_SCALES: readonly number[] = [
-    0.94, // car-1  red sports car
-    0.92, // car-2  yellow convertible
-    0.95, // car-3  white compact MPV
+    1.0, // car-1  red sports car
+    1.0, // car-2  yellow convertible
+    1.0, // car-3  white compact MPV
     1.0, // car-4  blue small van
-    1.05, // car-5  silver minivan
-    0.9, // car-6  red hatchback
-    0.9, // car-7  green hatchback
-    0.95, // car-8  dark gray compact SUV
-    1.05, // car-9  purple wagon
+    1.0, // car-5  silver minivan
+    1.0, // car-6  red hatchback
+    1.0, // car-7  green hatchback
+    1.0, // car-8  dark gray compact SUV
+    1.0, // car-9  purple wagon
     1.0, // car-10 yellow taxi
-    1.08, // car-11 green SUV
-    1.12, // car-12 green boxy 4x4
-    1.24, // car-13 white/blue delivery van
-    1.15, // car-14 green pickup
-    0.86, // car-15 red beetle
-    1.45, // car-16 yellow dump truck
-    1.25, // car-17 red tow truck
-    1.45, // car-18 yellow cement mixer
-    1.3, // car-19 yellow utility truck
-    1.45, // car-20 horse transporter
-    1.3, // car-21 gray/white minibus
-    1.18, // car-22 police van
+    1.0, // car-11 green SUV
+    1.0, // car-12 green boxy 4x4
+    1.0, // car-13 white/blue delivery van
+    1.0, // car-14 green pickup
+    1.0, // car-15 red beetle
+    1.0, // car-16 yellow dump truck
+    1.0, // car-17 red tow truck
+    1.0, // car-18 yellow cement mixer
+    1.0, // car-19 yellow utility truck
+    1.0, // car-20 horse transporter
+    1.0, // car-21 gray/white minibus
+    1.0, // car-22 police van
     1.0, // car-23 police car
-    1.75, // car-24 green city bus
-    1.82, // car-25 red/white coach bus
+    1.0, // car-24 green city bus
+    1.0, // car-25 red/white coach bus
 ];
 
 /** A loaded car image paired with its wheel metadata and size multiplier. */
@@ -368,14 +383,12 @@ interface CarState {
 /** A cloud sprite drifting slowly across the upper sky (world coordinates). */
 interface CloudState {
     img: HTMLImageElement;
-    /** Top-left position in world units. */
+    /** Top-left position in world units within the cloud cycle. */
     x: number;
     y: number;
     /** Draw size in world units. */
     width: number;
     height: number;
-    /** Drift speed (world units/ms). */
-    speed: number;
 }
 
 /** One placed street block in the repeating row (world coordinates). */
@@ -470,6 +483,9 @@ export class RoadScreen extends BaseScreen {
 
     /** Last placed block index (prevents repeats across deck refills). */
     private lastBlockIndex: number = -1;
+
+    /** Length of the seamless non-overlapping cloud drift cycle (world units). */
+    private cloudCycleLength: number = 0;
 
     /** Currently active car instances (at most `MAX_ACTIVE_CARS`). */
     private cars: CarState[] = [];
@@ -648,17 +664,32 @@ export class RoadScreen extends BaseScreen {
             return false;
         }
 
-        const freeLanes: Lane[] = [];
-        for (const lane of ['upper', 'lower'] as const) {
-            if (!this.cars.some((car) => car.lane === lane)) {
-                freeLanes.push(lane);
-            }
-        }
-        if (freeLanes.length === 0) {
+        const canvasW = this.canvas.width;
+        const layout = this._getLayout(canvasW, this.canvas.height);
+        if (layout.scale <= 0) {
             return false;
         }
+        const travelWorld = canvasW / layout.scale + TRACK_HALF_WIDTH_WORLD * 2;
 
-        const lane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+        const candidates: { lane: Lane; count: number }[] = [];
+        for (const lane of ['upper', 'lower'] as const) {
+            const sameLane = this.cars.filter((car) => car.lane === lane);
+            if (sameLane.length >= MAX_CARS_PER_LANE) {
+                continue;
+            }
+            const safeGap = sameLane.every(
+                (car) => (car.progress - initialProgress) * travelWorld >= SPAWN_SAFE_GAP_WORLD,
+            );
+            if (safeGap) {
+                candidates.push({ lane, count: sameLane.length });
+            }
+        }
+        if (candidates.length === 0) {
+            return false;
+        }
+        const minCount = Math.min(...candidates.map((candidate) => candidate.count));
+        const best = candidates.filter((candidate) => candidate.count === minCount);
+        const lane = best[Math.floor(Math.random() * best.length)].lane;
         const loaded = this._takeNextCar();
         if (!loaded) {
             return false;
@@ -689,11 +720,11 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Computes the background cover-fit layout for the given canvas size.
+     * Computes world-to-screen scale and visible world width.
      *
      * @param width - canvas width in px
      * @param height - canvas height in px
-     * @returns scale, centering offsets, and drawn background size
+     * @returns scale and visible world width
      */
     private _getLayout(width: number, height: number): SceneLayout {
         const scale = height / WORLD_HEIGHT;
@@ -917,25 +948,45 @@ export class RoadScreen extends BaseScreen {
      */
     private _rebuildClouds(worldW: number): void {
         this.clouds = [];
+        this.cloudCycleLength = 0;
         if (this.loadedCloudImages.length === 0 || worldW <= 0) {
             return;
         }
-        const count = Math.max(3, Math.ceil(worldW / 480) + 1);
+        const count = Math.max(2, Math.ceil(worldW / 520) + 1);
+        const pending: { img: HTMLImageElement; width: number; height: number; y: number }[] = [];
+        let totalWidth = 0;
+        let maxWidth = 0;
         for (let i = 0; i < count; i++) {
             const img = this.loadedCloudImages[Math.floor(Math.random() * this.loadedCloudImages.length)];
             const scaleFactor = CLOUD_WORLD_SCALE * (0.8 + Math.random() * 0.45);
             const width = img.naturalWidth * scaleFactor;
             const height = img.naturalHeight * scaleFactor;
-            const x = -80 + ((i + 0.2 + Math.random() * 0.6) / count) * (worldW + 160);
-            this.clouds.push({
+            totalWidth += width;
+            maxWidth = Math.max(maxWidth, width);
+            pending.push({
                 img,
-                x,
-                y: CLOUD_Y_MIN + Math.random() * (CLOUD_Y_MAX - CLOUD_Y_MIN),
                 width,
                 height,
-                speed: CLOUD_DRIFT_MIN + Math.random() * (CLOUD_DRIFT_MAX - CLOUD_DRIFT_MIN),
+                y: CLOUD_Y_MIN + Math.random() * (CLOUD_Y_MAX - CLOUD_Y_MIN),
             });
         }
+        const cycle = Math.max(
+            worldW + maxWidth + CLOUD_CYCLE_MARGIN,
+            totalWidth + count * CLOUD_MIN_GAP,
+        );
+        const gap = (cycle - totalWidth) / count;
+        let cursor = Math.random() * gap;
+        for (const item of pending) {
+            this.clouds.push({
+                img: item.img,
+                x: cursor,
+                y: item.y,
+                width: item.width,
+                height: item.height,
+            });
+            cursor += item.width + gap;
+        }
+        this.cloudCycleLength = cycle;
     }
 
     /**
@@ -969,6 +1020,7 @@ export class RoadScreen extends BaseScreen {
         this.carDeck = [];
         this.particles = [];
         this.clouds = [];
+        this.cloudCycleLength = 0;
         this.streetBlocks = [];
         this.streetWorldWidth = -1;
         this.blockDeck = [];
@@ -1008,11 +1060,9 @@ export class RoadScreen extends BaseScreen {
             return;
         }
 
-        for (const cloud of this.clouds) {
-            cloud.x += cloud.speed * frameDelta;
-            if (cloud.x > layout.worldW) {
-                cloud.x = -cloud.width;
-                cloud.y = CLOUD_Y_MIN + Math.random() * (CLOUD_Y_MAX - CLOUD_Y_MIN);
+        if (this.cloudCycleLength > 0) {
+            for (const cloud of this.clouds) {
+                cloud.x = (cloud.x + CLOUD_DRIFT_SPEED * frameDelta) % this.cloudCycleLength;
             }
         }
 
@@ -1054,9 +1104,20 @@ export class RoadScreen extends BaseScreen {
         for (let i = this.cars.length - 1; i >= 0; i--) {
             const car = this.cars[i];
             let meetFactor = 1;
+            let followFactor = 1;
             if (meetDistance > 0) {
                 for (let j = 0; j < this.cars.length; j++) {
                     if (j === i || j >= this.cars.length) {
+                        continue;
+                    }
+                    const other = this.cars[j];
+                    if (other.lane === car.lane) {
+                        const gapWorld = ((other.progress - car.progress) * travel) / layout.scale;
+                        if (gapWorld > 0 && gapWorld < FOLLOW_DISTANCE_WORLD) {
+                            const factor = FOLLOW_MIN_FACTOR +
+                                (1 - FOLLOW_MIN_FACTOR) * (gapWorld / FOLLOW_DISTANCE_WORLD);
+                            followFactor = Math.min(followFactor, factor);
+                        }
                         continue;
                     }
                     const dx = Math.abs(centerXs[i] - centerXs[j]);
@@ -1070,10 +1131,11 @@ export class RoadScreen extends BaseScreen {
             const variation = 1 + SPEED_VARIATION_AMPLITUDE * Math.sin(
                 (this.time / car.speedPeriod) * Math.PI * 2 + car.speedPhase,
             );
-            const targetFactor = variation * meetFactor;
+            const slowFactor = Math.min(meetFactor, followFactor);
+            const targetFactor = variation * slowFactor;
             car.speedFactor += (targetFactor - car.speedFactor) * response;
-            const brakeTarget = meetFactor < 0.999
-                ? Math.min(1, (1 - meetFactor) / (1 - MEET_SLOW_FACTOR))
+            const brakeTarget = slowFactor < 0.999
+                ? Math.min(1, (1 - slowFactor) / (1 - MEET_SLOW_FACTOR))
                 : 0;
             car.brake += (brakeTarget - car.brake) * response;
 
@@ -1278,15 +1340,25 @@ export class RoadScreen extends BaseScreen {
      */
     private _drawClouds(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
         const scale = layout.scale;
+        const cycle = this.cloudCycleLength;
+        if (cycle <= 0) {
+            return;
+        }
         ctx.imageSmoothingEnabled = true;
         for (const cloud of this.clouds) {
-            ctx.drawImage(
-                cloud.img,
-                cloud.x * scale,
-                cloud.y * scale,
-                cloud.width * scale,
-                cloud.height * scale,
-            );
+            for (const shift of [-cycle, 0, cycle]) {
+                const x = cloud.x + shift;
+                if (x > layout.worldW || x + cloud.width < 0) {
+                    continue;
+                }
+                ctx.drawImage(
+                    cloud.img,
+                    x * scale,
+                    cloud.y * scale,
+                    cloud.width * scale,
+                    cloud.height * scale,
+                );
+            }
         }
     }
 
@@ -1504,6 +1576,7 @@ export class RoadScreen extends BaseScreen {
         this.streetWorldWidth = -1;
         this.streetBlocks = [];
         this.clouds = [];
+        this.cloudCycleLength = 0;
     }
 
     /**
@@ -1523,6 +1596,7 @@ export class RoadScreen extends BaseScreen {
         this.carDeck = [];
         this.particles = [];
         this.clouds = [];
+        this.cloudCycleLength = 0;
         this.birds = [];
         this.ready = false;
     }

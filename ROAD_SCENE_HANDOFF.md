@@ -48,8 +48,9 @@ continuing on another machine.
 - Source sprites: 25 cartoon vehicles in `assets/screens/road/car-1.png`
   through `car-25.png`. The tracked excavator and four additional vehicles
   (old indices 14, 22, 28, 29) were removed and the rest renumbered.
-- At most **2 active cars** at a time, one per lane, so cars never collide.
-  Both lanes allow opposite travel directions:
+- At most **3 active cars** at a time (`MAX_ACTIVE_CARS = 3`, max 2 per lane),
+  with safe spawn gaps and same-lane car-following slowdown so cars never
+  collide. Both lanes allow opposite travel directions:
   - upper lane: left-moving (sprite flipped), farther/smaller
   - lower lane: right-moving, nearer/larger
 - A shuffled no-repeat deck cycles through all 25 vehicles, with random
@@ -81,8 +82,9 @@ continuing on another machine.
   0.16–0.34 * layout.scale px amplitude) plus a soft ground shadow ellipse.
 - **Dust & smoke**: small rear-wheel dust particles (rear-most wheel, plus
   close dual rear axles) and tiny exhaust smoke puffs from the rear.
-- **Sky life**: drifting cloud sprites (rebuilt from the EPS clouds) and
-  occasional small flapping birds crossing the sky.
+- **Sky life**: drifting cloud sprites (rebuilt from the EPS clouds) arranged
+  on a seamless cycle with a guaranteed minimum gap and shared drift speed so
+  they never overlap, plus occasional small flapping birds crossing the sky.
 
 ### Asset extraction (cars)
 

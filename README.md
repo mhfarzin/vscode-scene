@@ -4,7 +4,7 @@
 
 Want to make your VS Code feel more lively and relaxing? **VS Code Scene** adds beautiful animated scenes directly to your **Explorer sidebar** — a fun, aesthetic touch that turns a plain editor into a cozy, ambient workspace.
 
-Watch twinkling stars drift across a peaceful night sky, enjoy colorful airplanes gliding through soft clouds, relax with cute cartoon fish swimming in a bubbling aquarium, or watch cars cruise along a scenic highway — a lightweight animated background for coding, all without leaving VS Code.
+Watch twinkling stars drift across a peaceful night sky, enjoy colorful airplanes gliding through soft clouds, relax with cute cartoon fish swimming in a bubbling aquarium, or watch cars cruise along a lively neighborhood road — a lightweight animated background for coding, all without leaving VS Code.
 
 Whether you're coding, taking a short break, or simply want to personalize your VS Code environment, Scene adds subtle motion to your Explorer sidebar.
 
@@ -46,7 +46,7 @@ A pure Canvas2D sky scene featuring **procedurally generated drifting clouds** a
 
 ### 🚗 Road
 
-A pure Canvas2D neighborhood road scene with **25 cartoon vehicles** (cars, taxis, vans, buses, trucks, and more) taking turns on the road — at most one or two cars at a time, so the road stays calm. The streetscape is assembled from modular buildings, trees, and clouds extracted from a Vecteezy EPS, repeated responsively to fill any viewport width (about 3 buildings in a narrow sidebar and 10+ in a wide view), with procedural sky, hills, sun, picket fence, and road. Every car has **animated rolling wheels**, gentle speed variation, passing slowdowns with glowing brake lights, a subtle suspension bob, rear-wheel dust, and exhaust smoke. Clouds drift across the sky and small birds occasionally fly past.
+A pure Canvas2D neighborhood road scene with **25 cartoon vehicles** (cars, taxis, vans, buses, trucks, and more) taking turns on the road — at most **3 cars at a time** (up to 2 per lane, with safe spacing and car-following slowdown). The streetscape is assembled from modular buildings, trees, and clouds extracted from a Vecteezy EPS, repeated responsively to fill any viewport width (about 3 buildings in a narrow sidebar and 10+ in a wide view), with procedural sky, hills, sun, picket fence, and road. Every car has **animated rolling wheels**, gentle speed variation, passing slowdowns with glowing brake lights, a subtle suspension bob, rear-wheel dust, and exhaust smoke. Clouds drift across the sky without overlapping, and small birds occasionally fly past.
 
 ### 🐠 Aquarium
 
@@ -122,7 +122,7 @@ This extension uses assets from the following creators:
 
 * **Game Assets & UI Elements:** Created by [Kenney](https://kenney.nl)
 * **Graphics & Icons:** Designed by [Freepik](https://www.freepik.com)
-* **Road Scene:** Created by [Vecteezy](https://www.vecteezy.com)
+* **Road Scene:** Vehicles and neighborhood streetscape created by [Vecteezy](https://www.vecteezy.com)
 
 ---
 
