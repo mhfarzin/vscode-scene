@@ -24,10 +24,27 @@ continuing on another machine.
 - Updated `test.html` (`?screen=road`), unit test assertions in
   `src/test/extension.test.ts`, `README.md`, and `CHANGELOG.md`.
 
+### Responsive modular streetscape
+
+- Asset sprites extracted from the houses EPS live in
+  `assets/screens/road/street/`:
+  - `block-1.png` … `block-8.png` — building/tree blocks (transparent PNG,
+    half-resolution world units, bottom-aligned at `BUILDING_BASE_Y = 999`).
+  - `cloud-1.png` … `cloud-4.png` — cloud sprites.
+- `RoadScreen.ts` uses a fixed world coordinate system (`WORLD_HEIGHT = 1250`,
+  matching the EPS at half resolution) scaled by `canvasHeight / 1250`; the
+  visible world width is `canvasWidth / scale`. Everything scales uniformly,
+  so narrow views show fewer buildings and wide views show many more.
+- Street blocks are placed in a shuffled no-repeat deck until the visible
+  width is covered; layout is rebuilt on resize (`resize()` clears the cached
+  world width / blocks / clouds).
+- Sky, sun, two layered hills, lawn strip, picket fence + rails, sidewalk,
+  two-lane road with dashed line, curbs, and bottom grass are drawn
+  procedurally in Canvas2D using colors sampled from the EPS.
+- The old `assets/screens/road/background.jpg` is now unused (left on disk).
+
 ### Traffic behavior
 
-- Landscape highway background: `assets/screens/road/background.jpg`
-  (1920×480, scaled with cover-fit, centered).
 - Source sprites: 25 cartoon vehicles in `assets/screens/road/car-1.png`
   through `car-25.png`. The tracked excavator and four additional vehicles
   (old indices 14, 22, 28, 29) were removed and the rest renumbered.
@@ -40,11 +57,12 @@ continuing on another machine.
 - Each lane has a base `spriteScale` for a standard car, and every vehicle
   multiplies it by its own `CAR_SIZE_SCALES` entry so real-world proportions
   look natural (compacts < 1, vans/pickups ~1.1–1.3, trucks/buses > 1.3):
-  - upper: `groundY = 389.5`, base `spriteScale = 0.092`
-  - lower: `groundY = 433`, base `spriteScale = 0.14`
+  - upper: `groundY = 1131`, base `spriteScale = 0.22`, speed `0.15`
+  - lower: `groundY = 1203`, base `spriteScale = 0.29`, speed `0.18`
   - `GLOBAL_CAR_SIZE_SCALE` (currently 1.3) boosts every vehicle; tall
     trucks/buses may rise slightly above their lane band like real height.
-  - These values assume the current high-resolution PNG assets.
+  - These values assume the current high-resolution PNG assets and the
+    `WORLD_HEIGHT = 1250` responsive layout.
 
 ### Motion & effects
 
@@ -54,8 +72,8 @@ continuing on another machine.
   `distance / radius` so wheel spin matches travel speed.
 - **Speed variation**: each car's speed oscillates ±9% with a random
   4.2–7.8s period and smooth response (`SPEED_RESPONSE_MS = 340`).
-- **Passing slowdown**: when two cars are within `MEET_DISTANCE_BG = 150`
-  background px horizontally, both ease down to `MEET_SLOW_FACTOR = 0.55`
+- **Passing slowdown**: when two cars are within `MEET_DISTANCE_WORLD = 240`
+  world units horizontally, both ease down to `MEET_SLOW_FACTOR = 0.55`
   and recover smoothly after passing.
 - **Brake lights**: a soft red glow appears at the rear of a car while it
   is slowing for a pass.
@@ -63,8 +81,8 @@ continuing on another machine.
   0.16–0.34 * layout.scale px amplitude) plus a soft ground shadow ellipse.
 - **Dust & smoke**: small rear-wheel dust particles (rear-most wheel, plus
   close dual rear axles) and tiny exhaust smoke puffs from the rear.
-- **Sky life**: 3 soft translucent drifting clouds and occasional small
-  flapping birds crossing the sky.
+- **Sky life**: drifting cloud sprites (rebuilt from the EPS clouds) and
+  occasional small flapping birds crossing the sky.
 
 ### Asset extraction (cars)
 
@@ -86,11 +104,31 @@ edges:
 5. Re-measured all wheel centers/radii from the new sprites and normalized
    them to fractions of sprite dimensions (`CAR_WHEEL_SPECS`).
 
-Background source:
+### Asset extraction (streetscape)
 
-- `/home/farzin/Downloads/vecteezy_horizontal-or-landscape-view-straight-asphalt-highway-road_89892842/vecteezy_horizontal-or-landscape-view-straight-asphalt-highway-road_89892842.jpg`
+Source files (from the user's machine, not in repo):
 
-Saved as `assets/screens/road/background.jpg` (quality 95).
+- `~/Downloads/vecteezy_landscape-of-modern-houses-and-flat-home-with-tree-and-along-roads_3222425/756194152.eps`
+- `~/Downloads/vecteezy_landscape-of-modern-houses-and-flat-home-with-tree-and-along-roads_3222425/756194152_generated.jpg`
+
+Extraction steps:
+
+1. Rendered the EPS with Ghostscript at 100 DPI (`-sDEVICE=png16m`,
+   `-dEPSCrop`, alpha bits 4) → 8333×2500 raster.
+2. Removed sky/hills from the building row with a flood fill on pale
+   blue/teal background colors (`b >= r + 5 && g >= r + 5 && r > 90`).
+3. Sliced the street row at 8 natural low-foreground gaps (columns:
+   `0, 900, 1724, 2799, 3425, 5300, 6390, 7396, 8218`) and cropped
+   `y = 1420..1998`, then resized 0.5× to `block-1..8.png`.
+4. Extracted the 4 edge-clean white clouds from the sky and resized 0.5×
+   to `cloud-1..4.png`.
+5. Sampled palette colors (sky `#cdebf2`, hills `#bce1e2` / `#a1ccc9`,
+   sun `#f4a92b`, lawn `#a2ce5a` / `#789e3f`, sidewalk `#bbbbbc`, road
+   `#797878`, dashes `#e5e5e4`) for the procedural layers.
+
+The previous highway background source
+(`vecteezy_horizontal-or-landscape-view-straight-asphalt-highway-road_89892842`)
+is no longer used by the scene.
 
 ## How to continue on another machine
 
@@ -134,6 +172,9 @@ was already untracked before this branch work).
 - `DUST_EMIT_INTERVAL`, `SMOKE_INTERVAL_MIN/MAX`, `MAX_PARTICLES`
 - `MAX_CLOUDS`, `CLOUD_DRIFT_MIN/MAX`
 - `MAX_BIRDS`, `INITIAL_BIRD_DELAY`, `BIRD_SPAWN_DELAY_MIN/MAX`
+- `WORLD_HEIGHT` and world-band constants (`BUILDING_BASE_Y`, `ROAD_TOP_Y`,
+  `ROAD_BOTTOM_Y`, fence geometry, colors) for the modular streetscape
+- `STREET_BLOCK_FILES` / `CLOUD_FILES` and `CLOUD_WORLD_SCALE`
 - `LANES.{upper,lower}.{groundY,spriteScale,speedBgPxPerMs}` (base scale)
 - `GLOBAL_CAR_SIZE_SCALE` (global boost applied to all vehicles, currently 1.3)
 - `CAR_SIZE_SCALES` (per-vehicle relative size multiplier, 1 = standard car)

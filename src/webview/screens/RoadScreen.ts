@@ -2,14 +2,19 @@
  * RoadScreen.ts
  * ---------------------------------------------------------------------------
  * A pure Canvas2D scene featuring:
- *   1. A landscape highway background (`assets/screens/road/background.jpg`)
+ *   1. A responsive modular streetscape assembled from parts extracted from
+ *      the Vecteezy houses EPS: street blocks (`street/block-1..8.png`),
+ *      clouds (`street/cloud-1..4.png`), procedural sky, hills, sun, fence,
+ *      sidewalk, and a two-lane road that fill ANY viewport width.
  *   2. Up to two active cartoon vehicles at a time, drawn from all 25
  *      extracted sprites (`assets/screens/road/car-1..25.png`)
  *
- * The background is scaled to COVER the canvas (aspect ratio preserved,
- * centered and cropped on the overflowing axis) so the road always spans
- * the full width at the bottom, whether the view is narrow (Explorer
- * sidebar) or wide (standalone test page).
+ * Layout is computed in a fixed world coordinate system (WORLD_HEIGHT =
+ * 1250 units, matching the EPS artwork at half resolution). Everything is
+ * scaled uniformly by `canvasHeight / WORLD_HEIGHT`; the visible world width
+ * follows the viewport width. Street blocks are shuffled into a repeating
+ * row until the full width is covered, so narrow views show ~3 buildings
+ * while wide views show ~10.
  *
  * Traffic is calm: at most `MAX_ACTIVE_CARS` (2) cars are on the road at
  * once, one per lane, so they can never collide. Each car enters from
@@ -47,7 +52,7 @@ import { BaseScreen, ScreenConfig } from './BaseScreen';
  * Builds a fully-qualified asset URL from a path relative to `assets/`.
  * Falls back to a relative path if `__ASSETS_BASE_URI__` is not available.
  *
- * @param relativePath - e.g. 'screens/road/background.jpg'
+ * @param relativePath - e.g. 'screens/road/street/block-1.png'
  * @returns the absolute webview URL for the asset
  */
 function assetsUrl(relativePath: string): string {
@@ -59,12 +64,60 @@ function assetsUrl(relativePath: string): string {
 // Constants
 // --------------------------------------------------------------------------
 
-/** Background image filename (relative to `assets/`). */
-const BACKGROUND_FILE = 'screens/road/background.jpg';
+/** Street block sprite paths (relative to `assets/`). */
+const STREET_BLOCK_FILES: readonly string[] = Array.from(
+    { length: 8 },
+    (_, index) => `screens/road/street/block-${index + 1}.png`,
+);
 
-/** Natural dimensions of the shipped background image (px). */
-const BACKGROUND_WIDTH = 1920;
-const BACKGROUND_HEIGHT = 480;
+/** Cloud sprite paths (relative to `assets/`). */
+const CLOUD_FILES: readonly string[] = Array.from(
+    { length: 4 },
+    (_, index) => `screens/road/street/cloud-${index + 1}.png`,
+);
+
+/** World height in layout units; everything scales by canvasHeight / WORLD_HEIGHT. */
+const WORLD_HEIGHT = 1250;
+
+/** World-space vertical layout bands (half-resolution EPS coordinates). */
+const BUILDING_BASE_Y = 999;
+const LAWN_TOP_Y = 997;
+const LAWN_BOTTOM_Y = 1053;
+const LAWN_DARK_TOP_Y = 1040;
+const SIDEWALK_BOTTOM_Y = 1070;
+const ROAD_TOP_Y = 1070;
+const ROAD_BOTTOM_Y = 1208;
+const ROAD_DASH_TOP_Y = 1135;
+const ROAD_DASH_HEIGHT = 7.5;
+const ROAD_DASH_LENGTH = 76;
+const ROAD_DASH_PERIOD = 169.5;
+const BOTTOM_GRASS_DARK_END_Y = 1233;
+const FENCE_TOP_Y = 996.5;
+const FENCE_BOTTOM_Y = 1038.5;
+const FENCE_PICKET_WIDTH = 14;
+const FENCE_PICKET_PERIOD = 22.25;
+const FENCE_RAIL_TOP_A = 1012;
+const FENCE_RAIL_TOP_B = 1024;
+const FENCE_RAIL_HEIGHT = 4;
+
+/** Flat palette sampled from the EPS artwork. */
+const SKY_COLOR = '#cdebf2';
+const HILL_FAR_COLOR = '#bce1e2';
+const HILL_NEAR_COLOR = '#a1ccc9';
+const SUN_COLOR = '#f4a92b';
+const LAWN_COLOR = '#a2ce5a';
+const LAWN_DARK_COLOR = '#789e3f';
+const SIDEWALK_COLOR = '#bbbbbc';
+const ROAD_COLOR = '#797878';
+const ROAD_DASH_COLOR = '#e5e5e4';
+const FENCE_COLOR = '#ffffff';
+
+/** Cloud drawing scale relative to the extracted sprite size (world units). */
+const CLOUD_WORLD_SCALE = 0.45;
+
+/** Cloud vertical placement range in world units. */
+const CLOUD_Y_MIN = 40;
+const CLOUD_Y_MAX = 400;
 
 /** Number of car sprites available in the road scene. */
 const CAR_COUNT = 25;
@@ -90,8 +143,8 @@ const INITIAL_SPAWN_DELAY = 900;
 /** Initial screen-entry progress (0..1) of the very first car. */
 const INITIAL_CAR_PROGRESS = 0.16;
 
-/** Extra horizontal margin (background px) before a car is fully off-screen. */
-const TRACK_HALF_WIDTH_BG = 100;
+/** Extra horizontal margin (world units) before a car is fully off-screen. */
+const TRACK_HALF_WIDTH_WORLD = 100;
 
 /** Amplitude of the slow natural speed variation (±9% of base speed). */
 const SPEED_VARIATION_AMPLITUDE = 0.09;
@@ -102,8 +155,8 @@ const SPEED_VARIATION_PERIOD_MIN = 4200;
 /** Max period (ms) of a car's speed-variation wave. */
 const SPEED_VARIATION_PERIOD_MAX = 7800;
 
-/** Horizontal distance (background px) within which cars slow for each other. */
-const MEET_DISTANCE_BG = 150;
+/** Horizontal distance (world units) within which cars slow for each other. */
+const MEET_DISTANCE_WORLD = 240;
 
 /** Slowest speed multiplier when two cars are passing very close. */
 const MEET_SLOW_FACTOR = 0.55;
@@ -123,14 +176,11 @@ const SMOKE_INTERVAL_MAX = 520;
 /** Hard cap on simultaneous dust/smoke particles. */
 const MAX_PARTICLES = 90;
 
-/** Number of soft sky clouds drifting across the upper sky. */
-const MAX_CLOUDS = 3;
+/** Min cloud drift speed (world units/ms). */
+const CLOUD_DRIFT_MIN = 0.008;
 
-/** Min cloud drift speed (background px/ms). */
-const CLOUD_DRIFT_MIN = 0.004;
-
-/** Max cloud drift speed (background px/ms). */
-const CLOUD_DRIFT_MAX = 0.009;
+/** Max cloud drift speed (world units/ms). */
+const CLOUD_DRIFT_MAX = 0.018;
 
 /** Maximum simultaneous birds in the sky. */
 const MAX_BIRDS = 2;
@@ -149,19 +199,6 @@ const WHEEL_TIRE_COLOR = '#404858';
 const WHEEL_HUB_COLOR = '#ecedf2';
 const WHEEL_SPOKE_COLOR = '#404858';
 
-/** Road edge / divider positions used by the fallback background. */
-const FALLBACK_HORIZON_Y = 308;
-const FALLBACK_ROAD_TOP_Y = 362;
-const FALLBACK_ROAD_BOTTOM_Y = 441;
-const FALLBACK_DIVIDER_Y = 391.5;
-
-/** Fallback colors used while the background is loading or unavailable. */
-const FALLBACK_SKY_TOP = '#4aa3df';
-const FALLBACK_SKY_BOTTOM = '#a9d9f5';
-const FALLBACK_GRASS = '#9ad27a';
-const FALLBACK_ASPHALT = '#4f6b7b';
-const FALLBACK_ROAD_LINE = '#f4f7f8';
-
 // --------------------------------------------------------------------------
 // Types
 // --------------------------------------------------------------------------
@@ -173,11 +210,11 @@ type Lane = 'upper' | 'lower';
 interface LaneConfig {
     /** 1 = faces/moves right, -1 = faces/moves left (sprite is flipped). */
     direction: 1 | -1;
-    /** Road ground line (wheel contact) in background pixels. */
+    /** Road ground line (wheel contact) in world units. */
     groundY: number;
-    /** Uniform sprite-pixel to background-pixel scale shared by all cars. */
+    /** Base sprite-pixel to world-unit scale for a standard car. */
     spriteScale: number;
-    /** Speed in background pixels per millisecond (scaled with the view). */
+    /** Speed in world units per millisecond (scaled with the view). */
     speedBgPxPerMs: number;
 }
 
@@ -189,15 +226,15 @@ interface LaneConfig {
 const LANES: Record<Lane, LaneConfig> = {
     upper: {
         direction: -1,
-        groundY: 389.5,
-        spriteScale: 0.092,
-        speedBgPxPerMs: 0.06,
+        groundY: 1131,
+        spriteScale: 0.22,
+        speedBgPxPerMs: 0.15,
     },
     lower: {
         direction: 1,
-        groundY: 433,
-        spriteScale: 0.14,
-        speedBgPxPerMs: 0.075,
+        groundY: 1203,
+        spriteScale: 0.29,
+        speedBgPxPerMs: 0.18,
     },
 };
 
@@ -328,22 +365,25 @@ interface CarState {
     sizeScale: number;
 }
 
-/** One soft circle making up a drifting sky cloud. */
-interface CloudPuff {
-    dx: number;
-    dy: number;
-    r: number;
-}
-
-/** A soft cloud drifting slowly across the upper sky. */
+/** A cloud sprite drifting slowly across the upper sky (world coordinates). */
 interface CloudState {
+    img: HTMLImageElement;
+    /** Top-left position in world units. */
     x: number;
     y: number;
-    /** Drift speed (px/ms). */
+    /** Draw size in world units. */
+    width: number;
+    height: number;
+    /** Drift speed (world units/ms). */
     speed: number;
-    /** Half width (px) used for wrapping off-screen. */
-    halfW: number;
-    puffs: CloudPuff[];
+}
+
+/** One placed street block in the repeating row (world coordinates). */
+interface StreetBlockPlacement {
+    img: HTMLImageElement;
+    x: number;
+    width: number;
+    height: number;
 }
 
 /** A small flapping bird crossing the sky. */
@@ -389,13 +429,12 @@ interface CarPose {
     height: number;
 }
 
-/** Computed background placement for the current canvas size. */
+/** Computed world-to-screen scale and visible world width. */
 interface SceneLayout {
+    /** Screen pixels per world unit (canvasHeight / WORLD_HEIGHT). */
     scale: number;
-    offsetX: number;
-    offsetY: number;
-    drawW: number;
-    drawH: number;
+    /** Visible world width (canvasWidth / scale). */
+    worldW: number;
 }
 
 // --------------------------------------------------------------------------
@@ -414,8 +453,23 @@ export class RoadScreen extends BaseScreen {
     /** Loaded, valid car assets with their wheel specs. */
     private loadedCars: LoadedCar[] = [];
 
-    /** Loaded road background (null while loading or if loading failed). */
-    private backgroundImg: HTMLImageElement | null = null;
+    /** Loaded building/street block sprites. */
+    private loadedBlocks: HTMLImageElement[] = [];
+
+    /** Loaded cloud sprites. */
+    private loadedCloudImages: HTMLImageElement[] = [];
+
+    /** Current repeating street row layout for the visible world width. */
+    private streetBlocks: StreetBlockPlacement[] = [];
+
+    /** World width the cached street row was built for. */
+    private streetWorldWidth: number = -1;
+
+    /** Shuffle deck for street blocks (avoids immediate repeats). */
+    private blockDeck: number[] = [];
+
+    /** Last placed block index (prevents repeats across deck refills). */
+    private lastBlockIndex: number = -1;
 
     /** Currently active car instances (at most `MAX_ACTIVE_CARS`). */
     private cars: CarState[] = [];
@@ -467,18 +521,35 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Loads the road background and all 25 car sprites.
-     * A car is skipped if its image fails to load.
+     * Loads street blocks, clouds, and all 25 car sprites.
+     * Any failed image is skipped.
      */
     private async _loadAssets(): Promise<void> {
-        try {
-            this.backgroundImg = await this._loadImage(BACKGROUND_FILE);
-        } catch (err) {
-            console.error('[Road] Failed to load background.jpg', err);
+        const blocks: HTMLImageElement[] = [];
+        for (const file of STREET_BLOCK_FILES) {
+            try {
+                blocks.push(await this._loadImage(file));
+            } catch (err) {
+                console.error(`[Road] Failed to load ${file}`, err);
+            }
+            if (this.disposed) {
+                return;
+            }
         }
-        if (this.disposed) {
-            return;
+        this.loadedBlocks = blocks;
+
+        const cloudImages: HTMLImageElement[] = [];
+        for (const file of CLOUD_FILES) {
+            try {
+                cloudImages.push(await this._loadImage(file));
+            } catch (err) {
+                console.error(`[Road] Failed to load ${file}`, err);
+            }
+            if (this.disposed) {
+                return;
+            }
         }
+        this.loadedCloudImages = cloudImages;
 
         const loaded: LoadedCar[] = [];
         for (let index = 0; index < CAR_FILES.length; index++) {
@@ -499,7 +570,10 @@ export class RoadScreen extends BaseScreen {
 
         this.loadedCars = loaded;
         this.ready = loaded.length > 0;
-        console.log(`[Road] Loaded ${loaded.length} car sprites`);
+        console.log(
+            `[Road] Loaded ${loaded.length} car sprites, ${blocks.length} street blocks, ` +
+            `${cloudImages.length} cloud sprites`,
+        );
     }
 
     /**
@@ -622,18 +696,8 @@ export class RoadScreen extends BaseScreen {
      * @returns scale, centering offsets, and drawn background size
      */
     private _getLayout(width: number, height: number): SceneLayout {
-        const bgW = this.backgroundImg?.naturalWidth || BACKGROUND_WIDTH;
-        const bgH = this.backgroundImg?.naturalHeight || BACKGROUND_HEIGHT;
-        const scale = Math.max(width / bgW, height / bgH);
-        const drawW = bgW * scale;
-        const drawH = bgH * scale;
-        return {
-            scale,
-            offsetX: (width - drawW) / 2,
-            offsetY: (height - drawH) / 2,
-            drawW,
-            drawH,
-        };
+        const scale = height / WORLD_HEIGHT;
+        return { scale, worldW: scale > 0 ? width / scale : 0 };
     }
 
     /**
@@ -644,7 +708,7 @@ export class RoadScreen extends BaseScreen {
      * @returns track length in px
      */
     private _getTravel(layout: SceneLayout, canvasW: number): number {
-        return canvasW + TRACK_HALF_WIDTH_BG * 2 * layout.scale;
+        return canvasW + TRACK_HALF_WIDTH_WORLD * 2 * layout.scale;
     }
 
     /**
@@ -679,11 +743,11 @@ export class RoadScreen extends BaseScreen {
         canvasW: number,
     ): CarPose {
         const size = this._getCarDrawSize(car, layout);
-        const trackHalf = TRACK_HALF_WIDTH_BG * layout.scale;
+        const trackHalf = TRACK_HALF_WIDTH_WORLD * layout.scale;
         const centerX = car.direction === 1
             ? -trackHalf + car.progress * travel
             : canvasW + trackHalf - car.progress * travel;
-        const groundY = layout.offsetY + (LANES[car.lane].groundY / BACKGROUND_HEIGHT) * layout.drawH;
+        const groundY = LANES[car.lane].groundY * layout.scale;
         const centerY = groundY - size.height / 2;
         return {
             centerX,
@@ -741,10 +805,10 @@ export class RoadScreen extends BaseScreen {
                 kind: 'dust',
                 x: pos.x - car.direction * wheelRadius * 0.35,
                 y: pos.y + wheelRadius * 0.9,
-                vx: (-car.direction * (0.012 + Math.random() * 0.028) + (Math.random() - 0.5) * 0.012) * scale,
-                vy: -(0.004 + Math.random() * 0.012) * scale,
-                radius: (0.9 + Math.random() * 0.9) * scale,
-                growth: (0.0025 + Math.random() * 0.003) * scale,
+                vx: (-car.direction * (0.03 + Math.random() * 0.07) + (Math.random() - 0.5) * 0.03) * scale,
+                vy: -(0.01 + Math.random() * 0.03) * scale,
+                radius: (2.2 + Math.random() * 2.2) * scale,
+                growth: (0.006 + Math.random() * 0.008) * scale,
                 age: 0,
                 life: 420 + Math.random() * 320,
                 maxAlpha: 0.18 + Math.random() * 0.1,
@@ -766,10 +830,10 @@ export class RoadScreen extends BaseScreen {
             kind: 'smoke',
             x: pose.centerX + (car.direction === -1 ? -localX : localX),
             y: pose.centerY + localY,
-            vx: (-car.direction * (0.008 + Math.random() * 0.012) + (Math.random() - 0.5) * 0.006) * scale,
-            vy: -(0.012 + Math.random() * 0.018) * scale,
-            radius: (0.9 + Math.random() * 0.7) * scale,
-            growth: (0.003 + Math.random() * 0.003) * scale,
+            vx: (-car.direction * (0.02 + Math.random() * 0.03) + (Math.random() - 0.5) * 0.015) * scale,
+            vy: -(0.03 + Math.random() * 0.045) * scale,
+            radius: (2.2 + Math.random() * 1.75) * scale,
+            growth: (0.0075 + Math.random() * 0.0075) * scale,
             age: 0,
             life: 700 + Math.random() * 400,
             maxAlpha: 0.12 + Math.random() * 0.08,
@@ -777,58 +841,119 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Builds the soft translucent clouds that drift across the upper sky.
+     * Rebuilds the street row and cloud layout whenever the visible world
+     * width changes (first frame or viewport resize).
      *
-     * @returns cloud states spread across the canvas width
+     * @param layout - current layout
      */
-    private _createClouds(): CloudState[] {
-        const clouds: CloudState[] = [];
-        const canvasW = this.canvas.width;
-        const canvasH = this.canvas.height;
-        if (canvasW <= 0 || canvasH <= 0) {
-            return clouds;
+    private _ensureWorldLayout(layout: SceneLayout): void {
+        if (Math.abs(layout.worldW - this.streetWorldWidth) < 0.5 && this.streetBlocks.length > 0) {
+            return;
         }
-        const layout = this._getLayout(canvasW, canvasH);
-        for (let i = 0; i < MAX_CLOUDS; i++) {
-            const size = (0.75 + Math.random() * 0.45) * layout.scale;
-            const puffs: CloudPuff[] = [
-                { dx: 0, dy: 0, r: 18 * size },
-                { dx: -17 * size, dy: 4 * size, r: 13 * size },
-                { dx: 17 * size, dy: 4 * size, r: 13 * size },
-                { dx: -30 * size, dy: 8 * size, r: 9 * size },
-                { dx: 30 * size, dy: 8 * size, r: 9 * size },
-            ];
-            let halfW = 0;
-            for (const puff of puffs) {
-                halfW = Math.max(halfW, Math.abs(puff.dx) + puff.r);
+        this.streetWorldWidth = layout.worldW;
+        this._rebuildStreetBlocks(layout.worldW);
+        this._rebuildClouds(layout.worldW);
+    }
+
+    /**
+     * Picks the next street block from a no-repeat shuffled deck.
+     *
+     * @param count - number of available blocks
+     * @returns chosen block index
+     */
+    private _nextBlockIndex(count: number): number {
+        if (this.blockDeck.length === 0) {
+            this.blockDeck = Array.from({ length: count }, (_, index) => index);
+            for (let i = this.blockDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [this.blockDeck[i], this.blockDeck[j]] = [this.blockDeck[j], this.blockDeck[i]];
             }
-            clouds.push({
-                x: ((i + 0.15 + Math.random() * 0.7) / MAX_CLOUDS) * canvasW,
-                y: (0.07 + Math.random() * 0.26) * canvasH,
-                speed: (CLOUD_DRIFT_MIN + Math.random() * (CLOUD_DRIFT_MAX - CLOUD_DRIFT_MIN)) * layout.scale,
-                halfW,
-                puffs,
+            if (count > 1 && this.blockDeck[this.blockDeck.length - 1] === this.lastBlockIndex) {
+                const tmp = this.blockDeck[this.blockDeck.length - 1];
+                this.blockDeck[this.blockDeck.length - 1] = this.blockDeck[0];
+                this.blockDeck[0] = tmp;
+            }
+        }
+        const index = this.blockDeck.pop() ?? 0;
+        this.lastBlockIndex = index;
+        return index;
+    }
+
+    /**
+     * Fills the visible world width with shuffled, bottom-aligned street
+     * blocks.
+     *
+     * @param worldW - visible world width
+     */
+    private _rebuildStreetBlocks(worldW: number): void {
+        this.streetBlocks = [];
+        this.blockDeck = [];
+        this.lastBlockIndex = -1;
+        if (this.loadedBlocks.length === 0 || worldW <= 0) {
+            return;
+        }
+        let x = 0;
+        let guard = 0;
+        while (x < worldW + 200 && guard < 500) {
+            guard++;
+            const img = this.loadedBlocks[this._nextBlockIndex(this.loadedBlocks.length)];
+            if (!img) {
+                break;
+            }
+            this.streetBlocks.push({
+                img,
+                x,
+                width: img.naturalWidth,
+                height: img.naturalHeight,
+            });
+            x += img.naturalWidth;
+        }
+    }
+
+    /**
+     * Rebuilds drifting cloud sprites across the visible sky width.
+     *
+     * @param worldW - visible world width
+     */
+    private _rebuildClouds(worldW: number): void {
+        this.clouds = [];
+        if (this.loadedCloudImages.length === 0 || worldW <= 0) {
+            return;
+        }
+        const count = Math.max(3, Math.ceil(worldW / 480) + 1);
+        for (let i = 0; i < count; i++) {
+            const img = this.loadedCloudImages[Math.floor(Math.random() * this.loadedCloudImages.length)];
+            const scaleFactor = CLOUD_WORLD_SCALE * (0.8 + Math.random() * 0.45);
+            const width = img.naturalWidth * scaleFactor;
+            const height = img.naturalHeight * scaleFactor;
+            const x = -80 + ((i + 0.2 + Math.random() * 0.6) / count) * (worldW + 160);
+            this.clouds.push({
+                img,
+                x,
+                y: CLOUD_Y_MIN + Math.random() * (CLOUD_Y_MAX - CLOUD_Y_MIN),
+                width,
+                height,
+                speed: CLOUD_DRIFT_MIN + Math.random() * (CLOUD_DRIFT_MAX - CLOUD_DRIFT_MIN),
             });
         }
-        return clouds;
     }
 
     /**
      * Spawns a bird just outside one horizontal edge of the sky.
      *
-     * @param layout  - current background layout
+     * @param layout  - current layout
      * @param canvasW - canvas width in px
      * @param canvasH - canvas height in px
      */
     private _spawnBird(layout: SceneLayout, canvasW: number, canvasH: number): void {
         const direction: 1 | -1 = Math.random() > 0.5 ? 1 : -1;
-        const size = (4 + Math.random() * 2.5) * layout.scale;
+        const size = (9 + Math.random() * 6) * layout.scale;
         const margin = size * 6;
         this.birds.push({
             x: direction === 1 ? -margin : canvasW + margin,
-            y: (0.05 + Math.random() * 0.3) * canvasH,
-            vx: direction * (0.035 + Math.random() * 0.025) * layout.scale,
-            vy: (Math.random() - 0.5) * 0.008 * layout.scale,
+            y: (0.05 + Math.random() * 0.26) * canvasH,
+            vx: direction * (0.09 + Math.random() * 0.065) * layout.scale,
+            vy: (Math.random() - 0.5) * 0.02 * layout.scale,
             size,
             wingPhase: Math.random() * Math.PI * 2,
             wingSpeed: 0.014 + Math.random() * 0.008,
@@ -843,7 +968,11 @@ export class RoadScreen extends BaseScreen {
         this.cars = [];
         this.carDeck = [];
         this.particles = [];
-        this.clouds = this._createClouds();
+        this.clouds = [];
+        this.streetBlocks = [];
+        this.streetWorldWidth = -1;
+        this.blockDeck = [];
+        this.lastBlockIndex = -1;
         this.birds = [];
         this.time = 0;
         this.spawnTimer = 0;
@@ -870,6 +999,10 @@ export class RoadScreen extends BaseScreen {
         const canvasW = this.canvas.width;
         const canvasH = this.canvas.height;
         const layout = this._getLayout(canvasW, canvasH);
+        if (layout.scale <= 0) {
+            return;
+        }
+        this._ensureWorldLayout(layout);
         const travel = this._getTravel(layout, canvasW);
         if (travel <= 0) {
             return;
@@ -877,8 +1010,9 @@ export class RoadScreen extends BaseScreen {
 
         for (const cloud of this.clouds) {
             cloud.x += cloud.speed * frameDelta;
-            if (cloud.x - cloud.halfW > canvasW) {
-                cloud.x = -cloud.halfW;
+            if (cloud.x > layout.worldW) {
+                cloud.x = -cloud.width;
+                cloud.y = CLOUD_Y_MIN + Math.random() * (CLOUD_Y_MAX - CLOUD_Y_MIN);
             }
         }
 
@@ -910,8 +1044,8 @@ export class RoadScreen extends BaseScreen {
             }
         }
 
-        const trackHalf = TRACK_HALF_WIDTH_BG * layout.scale;
-        const meetDistance = MEET_DISTANCE_BG * layout.scale;
+        const trackHalf = TRACK_HALF_WIDTH_WORLD * layout.scale;
+        const meetDistance = MEET_DISTANCE_WORLD * layout.scale;
         const response = Math.min(1, frameDelta / SPEED_RESPONSE_MS);
         const centerXs = this.cars.map((car) => car.direction === 1
             ? -trackHalf + car.progress * travel
@@ -985,59 +1119,174 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Draws the road background with a cover fit, or a simple procedural
-     * fallback if the image could not be loaded.
+     * Draws one rolling hill layer as a filled sine-wave silhouette.
+     *
+     * @param ctx       - canvas context
+     * @param layout    - current layout
+     * @param base      - hill baseline in world units
+     * @param baseAmp   - base height in world units
+     * @param waves     - wave components added to the silhouette
+     * @param color     - fill color
      */
-    private _drawBackground(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
-        const canvasW = this.canvas.width;
-        const canvasH = this.canvas.height;
-
-        if (this.backgroundImg) {
-            ctx.imageSmoothingEnabled = true;
-            ctx.drawImage(
-                this.backgroundImg,
-                layout.offsetX,
-                layout.offsetY,
-                layout.drawW,
-                layout.drawH,
-            );
-            return;
+    private _drawHillLayer(
+        ctx: CanvasRenderingContext2D,
+        layout: SceneLayout,
+        base: number,
+        baseAmp: number,
+        waves: readonly { amp: number; period: number; phase: number }[],
+        color: string,
+    ): void {
+        const scale = layout.scale;
+        const worldW = layout.worldW;
+        const step = 8;
+        ctx.beginPath();
+        let first = true;
+        for (let x = 0; x <= worldW + step; x += step) {
+            const wx = Math.min(x, worldW);
+            let h = baseAmp;
+            for (const wave of waves) {
+                h += wave.amp * Math.sin((Math.PI * 2 * wx) / wave.period + wave.phase);
+            }
+            const sy = (base - h) * scale;
+            if (first) {
+                ctx.moveTo(wx * scale, sy);
+                first = false;
+            } else {
+                ctx.lineTo(wx * scale, sy);
+            }
         }
-
-        const y = (bgY: number) => layout.offsetY + (bgY / BACKGROUND_HEIGHT) * layout.drawH;
-        const sky = ctx.createLinearGradient(0, 0, 0, y(FALLBACK_HORIZON_Y));
-        sky.addColorStop(0, FALLBACK_SKY_TOP);
-        sky.addColorStop(1, FALLBACK_SKY_BOTTOM);
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, canvasW, y(FALLBACK_HORIZON_Y));
-        ctx.fillStyle = FALLBACK_GRASS;
-        ctx.fillRect(0, y(FALLBACK_HORIZON_Y), canvasW, canvasH - y(FALLBACK_HORIZON_Y));
-        ctx.fillStyle = FALLBACK_ASPHALT;
-        ctx.fillRect(0, y(FALLBACK_ROAD_TOP_Y), canvasW, y(FALLBACK_ROAD_BOTTOM_Y) - y(FALLBACK_ROAD_TOP_Y));
-        ctx.fillStyle = FALLBACK_ROAD_LINE;
-        const lineH = Math.max(1, 2 * layout.scale);
-        const dashW = 60 * layout.scale;
-        const gapW = 60 * layout.scale;
-        const dividerY = y(FALLBACK_DIVIDER_Y) - lineH / 2;
-        for (let x = 0; x < canvasW; x += dashW + gapW) {
-            ctx.fillRect(x, dividerY, dashW, lineH);
-        }
+        ctx.lineTo(worldW * scale, LAWN_TOP_Y * scale);
+        ctx.lineTo(0, LAWN_TOP_Y * scale);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
     }
 
     /**
-     * Draws the drifting translucent clouds in the upper sky.
+     * Draws the flat sky, sun, layered hills, and drifting cloud sprites.
+     *
+     * @param ctx    - canvas context
+     * @param layout - current layout
      */
-    private _drawClouds(ctx: CanvasRenderingContext2D): void {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-        for (const cloud of this.clouds) {
+    private _drawSkyBackdrop(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
+        const scale = layout.scale;
+        const canvasW = this.canvas.width;
+        const canvasH = this.canvas.height;
+        ctx.fillStyle = SKY_COLOR;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        const sunX = layout.worldW * 0.62;
+        const sunY = 170;
+        const sunR = 65;
+        ctx.fillStyle = SUN_COLOR;
+        ctx.beginPath();
+        ctx.arc(sunX * scale, sunY * scale, sunR * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        this._drawHillLayer(
+            ctx, layout, 1050, 230,
+            [
+                { amp: 85, period: 1150, phase: 0.4 },
+                { amp: 45, period: 520, phase: 1.2 },
+                { amp: 18, period: 260, phase: 2.2 },
+            ],
+            HILL_FAR_COLOR,
+        );
+        this._drawHillLayer(
+            ctx, layout, 1065, 170,
+            [
+                { amp: 70, period: 820, phase: 2.1 },
+                { amp: 38, period: 410, phase: 0.3 },
+                { amp: 15, period: 205, phase: 1.4 },
+            ],
+            HILL_NEAR_COLOR,
+        );
+        this._drawClouds(ctx, layout);
+    }
+
+    /**
+     * Draws the repeating building blocks together with the procedural
+     * lawn, picket fence, sidewalk, two-lane road, curbs, and bottom grass.
+     *
+     * @param ctx    - canvas context
+     * @param layout - current layout
+     */
+    private _drawStreet(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
+        const scale = layout.scale;
+        const worldW = layout.worldW;
+        const fill = (x: number, y: number, w: number, h: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(x * scale, y * scale, w * scale, h * scale);
+        };
+
+        ctx.imageSmoothingEnabled = true;
+        for (const block of this.streetBlocks) {
+            ctx.drawImage(
+                block.img,
+                block.x * scale,
+                (BUILDING_BASE_Y - block.height) * scale,
+                block.width * scale,
+                block.height * scale,
+            );
+        }
+
+        fill(0, LAWN_TOP_Y, worldW, LAWN_BOTTOM_Y - LAWN_TOP_Y, LAWN_COLOR);
+        fill(0, LAWN_DARK_TOP_Y, worldW, LAWN_BOTTOM_Y - LAWN_DARK_TOP_Y, LAWN_DARK_COLOR);
+
+        fill(0, FENCE_RAIL_TOP_A, worldW, FENCE_RAIL_HEIGHT, FENCE_COLOR);
+        fill(0, FENCE_RAIL_TOP_B, worldW, FENCE_RAIL_HEIGHT, FENCE_COLOR);
+
+        const radius = (FENCE_PICKET_WIDTH / 2) * scale;
+        const picketTop = FENCE_TOP_Y * scale;
+        const picketBottom = FENCE_BOTTOM_Y * scale;
+        ctx.fillStyle = FENCE_COLOR;
+        for (let x = -FENCE_PICKET_PERIOD; x < worldW + FENCE_PICKET_PERIOD; x += FENCE_PICKET_PERIOD) {
+            const left = x * scale;
+            const right = (x + FENCE_PICKET_WIDTH) * scale;
             ctx.beginPath();
-            for (const puff of cloud.puffs) {
-                const px = cloud.x + puff.dx;
-                const py = cloud.y + puff.dy;
-                ctx.moveTo(px + puff.r, py);
-                ctx.arc(px, py, puff.r, 0, Math.PI * 2);
-            }
+            ctx.moveTo(left, picketBottom);
+            ctx.lineTo(left, picketTop + radius);
+            ctx.arc(left + radius, picketTop + radius, radius, Math.PI, 0);
+            ctx.lineTo(right, picketBottom);
+            ctx.closePath();
             ctx.fill();
+        }
+
+        fill(0, LAWN_BOTTOM_Y, worldW, SIDEWALK_BOTTOM_Y - LAWN_BOTTOM_Y, SIDEWALK_COLOR);
+        fill(0, ROAD_TOP_Y, worldW, ROAD_BOTTOM_Y - ROAD_TOP_Y, ROAD_COLOR);
+
+        ctx.fillStyle = ROAD_DASH_COLOR;
+        for (let x = -ROAD_DASH_PERIOD + 20; x < worldW + ROAD_DASH_PERIOD; x += ROAD_DASH_PERIOD) {
+            ctx.fillRect(
+                x * scale,
+                ROAD_DASH_TOP_Y * scale,
+                ROAD_DASH_LENGTH * scale,
+                ROAD_DASH_HEIGHT * scale,
+            );
+        }
+
+        fill(0, ROAD_BOTTOM_Y, worldW, 1222 - ROAD_BOTTOM_Y, SIDEWALK_COLOR);
+        fill(0, 1222, worldW, BOTTOM_GRASS_DARK_END_Y - 1222, LAWN_DARK_COLOR);
+        fill(0, BOTTOM_GRASS_DARK_END_Y, worldW, WORLD_HEIGHT - BOTTOM_GRASS_DARK_END_Y, LAWN_COLOR);
+    }
+
+    /**
+     * Draws the extracted cloud sprites drifting across the upper sky.
+     *
+     * @param ctx    - canvas context
+     * @param layout - current layout
+     */
+    private _drawClouds(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
+        const scale = layout.scale;
+        ctx.imageSmoothingEnabled = true;
+        for (const cloud of this.clouds) {
+            ctx.drawImage(
+                cloud.img,
+                cloud.x * scale,
+                cloud.y * scale,
+                cloud.width * scale,
+                cloud.height * scale,
+            );
         }
     }
 
@@ -1182,7 +1431,7 @@ export class RoadScreen extends BaseScreen {
             ctx.fill();
 
             const bob = Math.sin(this.time * 0.0045 + car.bobPhase) *
-                (0.16 + car.speedFactor * 0.18) * layout.scale;
+                (0.4 + car.speedFactor * 0.45) * layout.scale;
             ctx.save();
             ctx.translate(pose.centerX, pose.centerY + bob);
             if (car.direction === -1) {
@@ -1224,19 +1473,23 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Called every frame: paints the background, particles, then the far
-     * lane, then the near lane.
+     * Called every frame: paints the sky backdrop, birds, street, particles,
+     * then the far lane, then the near lane.
      */
     render(): void {
         const ctx = this.ctx;
         const canvasW = this.canvas.width;
         const canvasH = this.canvas.height;
         const layout = this._getLayout(canvasW, canvasH);
+        if (layout.scale <= 0) {
+            return;
+        }
+        this._ensureWorldLayout(layout);
         const travel = this._getTravel(layout, canvasW);
 
-        this._drawBackground(ctx, layout);
-        this._drawClouds(ctx);
+        this._drawSkyBackdrop(ctx, layout);
         this._drawBirds(ctx);
+        this._drawStreet(ctx, layout);
         this._drawParticles(ctx);
         this._drawLane(ctx, 'upper', layout, canvasW, travel);
         this._drawLane(ctx, 'lower', layout, canvasW, travel);
@@ -1248,6 +1501,9 @@ export class RoadScreen extends BaseScreen {
     resize(width: number, height: number): void {
         this.canvas.width = width;
         this.canvas.height = height;
+        this.streetWorldWidth = -1;
+        this.streetBlocks = [];
+        this.clouds = [];
     }
 
     /**
@@ -1257,7 +1513,12 @@ export class RoadScreen extends BaseScreen {
         this.disposed = true;
         this.stop();
         this.loadedCars = [];
-        this.backgroundImg = null;
+        this.loadedBlocks = [];
+        this.loadedCloudImages = [];
+        this.streetBlocks = [];
+        this.streetWorldWidth = -1;
+        this.blockDeck = [];
+        this.lastBlockIndex = -1;
         this.cars = [];
         this.carDeck = [];
         this.particles = [];

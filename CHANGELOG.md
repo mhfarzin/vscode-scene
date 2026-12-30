@@ -7,9 +7,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 ## [Unreleased]
 
 ### Added
-- **New Road scene** — a scenic highway background with 25 cartoon vehicles
-  (cars, taxis, vans, buses, trucks, and more) taking turns in both lanes,
-  with at most one or two cars on the road at once. Vehicles enter and exit
+- **New Road scene** — a responsive modular neighborhood streetscape with 25
+  cartoon vehicles (cars, taxis, vans, buses, trucks, and more) taking turns
+  in both lanes, with at most one or two cars on the road at once. Buildings,
+  trees, and clouds are extracted from the Vecteezy houses EPS and repeated
+  to fill any viewport width (about 3 buildings narrow, 10+ wide), with
+  procedural sky, hills, sun, picket fence, and road. Vehicles enter and exit
   smoothly, cycle through a no-repeat shuffled deck, and feature animated
   rolling wheels, gentle speed variation, passing slowdowns with brake-light
   glow, suspension bob, rear-wheel dust, exhaust smoke, and soft ground
