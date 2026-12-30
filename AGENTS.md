@@ -70,7 +70,7 @@ assets/
 ├── screens/stars/            # Random birds: black PNG frames + 3 animated GIFs (brown/cute/parrot)
 ├── screens/sky-pilot/        # Airplane propeller frames (PNGs)
 ├── screens/aquarium/         # Tiled background + 6 fish sprites (PNGs)
-└── screens/road/             # car-1..25.png, street/block-1..8.png, street/cloud-1..4.png
+└── screens/road/             # car-1..25.png, snow/car-snow-1..25.png, street/block-1..8.png, street/block-snow-1..8.png
 test.html                     # Standalone test page loading dist/panel.js (?screen=stars|sky-pilot|aquarium|road)
 ```
 
@@ -107,11 +107,11 @@ automatically included in the cycle, and a burst of the same bird can never
 happen.
 
 ### Road Scene (RoadScreen)
-- **Responsive modular streetscape**: everything lives in a fixed world coordinate system (`WORLD_HEIGHT = 1250`, matching the Vecteezy houses EPS at half resolution). Scale is `canvasHeight / WORLD_HEIGHT`; visible world width is `canvasWidth / scale`. On resize the street row and cloud layout are rebuilt automatically.
-- **Assets**: `assets/screens/road/street/block-1..8.png` are building/tree blocks extracted from the houses EPS (transparent PNG, bottom-aligned at `BUILDING_BASE_Y = 999`). They are placed in a shuffled no-repeat deck until the visible width is covered (about 2–3 buildings narrow, 10+ wide). `street/cloud-1..4.png` are extracted cloud sprites placed on a seamless non-overlapping drift cycle.
-- **Procedural layers**: flat sky, sun, two layered hills, lawn strip, white picket fence + rails, sidewalk, two-lane road with dashed divider, bottom curb and grass are drawn in Canvas2D using the EPS palette.
+- **Responsive modular streetscape**: everything lives in a fixed world coordinate system (`WORLD_HEIGHT = 1250`, matching the Vecteezy houses EPS at half resolution). Scale is `canvasHeight / WORLD_HEIGHT`; visible world width is `canvasWidth / scale`. On resize the street row and snow layout are rebuilt automatically.
+- **Assets**: `assets/screens/road/street/block-1..8.png` are building/tree blocks extracted from the houses EPS (transparent PNG, bottom-aligned at `BUILDING_BASE_Y = 999`). They are placed in a shuffled no-repeat deck until the visible width is covered (about 2–3 buildings narrow, 10+ wide). Snow-cap overlays live at `street/block-snow-1..8.png` and `snow/car-snow-1..25.png`.
+- **Procedural layers**: flat sky (no sun, no clouds), two layered hills with irregular snow caps on their upper slopes (`_drawHillLayer`), snow-covered lawn/fence/sidewalk, two-lane road with dashed divider and slush strip, plowed snowbanks along both road edges (`_drawSnowBanks`), and snow-covered bottom verge are drawn in Canvas2D using the EPS palette. Gentle falling snow is simulated in world coordinates (`_rebuildSnow` / `_drawSnowflakes`) using four cached flake textures (soft dot, crystal, cluster, sparkle) with sway/rotation; snow rests on trees, rooftops, and vehicles via the overlay sprites.
 - **Vehicles**: `assets/screens/road/car-1..25.png` (extracted from the transportation EPS at high resolution). `CAR_WHEEL_SPECS` stores normalized wheel positions/radii, `CAR_SIZE_SCALES` stores per-vehicle relative sizes, and `GLOBAL_CAR_SIZE_SCALE` boosts all vehicles. Wheel overlay rotation is `distance / radius`.
-- **Traffic**: at most `MAX_ACTIVE_CARS = 3` vehicles at once (max 2 per lane), spawned in a shuffled no-repeat car deck with safe same-lane gaps and car-following slowdown; opposite-lane pass slowdown (`MEET_DISTANCE_WORLD`), brake lights, subtle suspension bob, ground shadows, rear-wheel dust, exhaust smoke, drifting clouds, and occasional flapping birds. All timing is driven by `update(deltaTime)` and delta is clamped to 250ms.
+- **Traffic**: at most `MAX_ACTIVE_CARS = 3` vehicles at once (max 2 per lane), spawned in a shuffled no-repeat car deck with safe same-lane gaps and car-following slowdown; opposite-lane pass slowdown (`MEET_DISTANCE_WORLD`), brake lights, subtle suspension bob, ground shadows, rear-wheel dust, exhaust smoke, falling snow, and occasional flapping birds. All timing is driven by `update(deltaTime)` and delta is clamped to 250ms.
 - **Key tunables** are documented in `ROAD_SCENE_HANDOFF.md` and the constants at the top of `RoadScreen.ts`.
 
 ### Canvas2D
@@ -170,7 +170,8 @@ Correct examples:
 - `assets/screens/aquarium/fish-1.png` … `fish-6.png`
 - `assets/screens/sky-pilot/plane-blue-1.png`, `plane-green-1.png`, … (color + frame)
 - `assets/screens/road/car-1.png` … `car-25.png`
-- `assets/screens/road/street/block-1.png` … `block-8.png`, `cloud-1.png` … `cloud-4.png`
+- `assets/screens/road/street/block-1.png` … `block-8.png`, `block-snow-1.png` … `block-snow-8.png`
+- `assets/screens/road/snow/car-snow-1.png` … `car-snow-25.png`
 
 Wrong examples (never use):
 - `black-bird1.png` ❌ (no hyphen before the number)

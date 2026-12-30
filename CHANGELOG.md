@@ -11,14 +11,18 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   cartoon vehicles (cars, taxis, vans, buses, trucks, and more) taking turns
   in both lanes, with up to 3 cars on the road at once (safe spacing and
   car-following). Buildings,
-  trees, and clouds are extracted from the Vecteezy houses EPS and repeated
+  and trees are extracted from the Vecteezy houses EPS and repeated
   to fill any viewport width (about 3 buildings narrow, 10+ wide), with
-  procedural sky, hills, sun, picket fence, and road. Vehicles enter and exit
+  procedural sky, hills, picket fence, and road. Winter weather adds gently
+  falling snow with varied flake shapes, snow-covered lawns, snow-capped
+  layered hills, plowed snowbanks along both road edges, and snow settled on
+  trees, rooftops, and vehicles.
+  Vehicles enter and exit
   smoothly, cycle through a no-repeat shuffled deck, and feature animated
   rolling wheels, gentle speed variation, passing slowdowns with brake-light
   glow, suspension bob, rear-wheel dust, exhaust smoke, and soft ground
-  shadows. Non-overlapping drifting sky clouds and occasional flapping birds
-  add ambient life. Vehicle sprites are extracted from the vector source at high
+  shadows. Occasional flapping birds add ambient life. Vehicle sprites are
+  extracted from the vector source at high
   resolution for crisp edges, and each of the 25 vehicles has a tuned
   relative size scale so proportions match real-world vehicle sizes.
 

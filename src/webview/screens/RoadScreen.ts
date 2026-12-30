@@ -4,8 +4,8 @@
  * A pure Canvas2D scene featuring:
  *   1. A responsive modular streetscape assembled from parts extracted from
  *      the Vecteezy houses EPS: street blocks (`street/block-1..8.png`),
- *      clouds (`street/cloud-1..4.png`), procedural sky, hills, sun, fence,
- *      sidewalk, and a two-lane road that fill ANY viewport width.
+ *      snow overlays, procedural sky, hills, fence, sidewalk, and a two-lane
+ *      road that fill ANY viewport width.
  *   2. Up to two active cartoon vehicles at a time, drawn from all 25
  *      extracted sprites (`assets/screens/road/car-1..25.png`)
  *
@@ -34,7 +34,7 @@
  *   - Brake lights glow softly at the rear when a car slows down.
  *
  * Sky life:
- *   - A few soft translucent clouds drift slowly across the upper sky.
+ *   - Gentle snowflakes with varied soft/crystal shapes drift down slowly.
  *   - Small flapping birds occasionally cross the sky in either direction.
  *
  * Timing rules (per AGENTS.md):
@@ -70,10 +70,10 @@ const STREET_BLOCK_FILES: readonly string[] = Array.from(
     (_, index) => `screens/road/street/block-${index + 1}.png`,
 );
 
-/** Cloud sprite paths (relative to `assets/`). */
-const CLOUD_FILES: readonly string[] = Array.from(
-    { length: 4 },
-    (_, index) => `screens/road/street/cloud-${index + 1}.png`,
+/** Snow overlay paths for street blocks (relative to `assets/`). */
+const STREET_BLOCK_SNOW_FILES: readonly string[] = Array.from(
+    { length: 8 },
+    (_, index) => `screens/road/street/block-snow-${index + 1}.png`,
 );
 
 /** World height in layout units; everything scales by canvasHeight / WORLD_HEIGHT. */
@@ -100,24 +100,19 @@ const FENCE_RAIL_TOP_A = 1012;
 const FENCE_RAIL_TOP_B = 1024;
 const FENCE_RAIL_HEIGHT = 4;
 
-/** Flat palette sampled from the EPS artwork. */
+/** Flat palette sampled from the EPS artwork (with winter snow tones). */
 const SKY_COLOR = '#cdebf2';
 const HILL_FAR_COLOR = '#bce1e2';
 const HILL_NEAR_COLOR = '#a1ccc9';
-const SUN_COLOR = '#f4a92b';
-const LAWN_COLOR = '#a2ce5a';
-const LAWN_DARK_COLOR = '#789e3f';
-const SIDEWALK_COLOR = '#bbbbbc';
+const SNOW_BANK_COLOR = '#f8fcff';
+const SNOW_GROUND_COLOR = '#e3f0f7';
+const SNOW_SHADE_COLOR = '#cfe1eb';
+const SNOW_SIDEWALK_COLOR = '#d7e6ee';
 const ROAD_COLOR = '#797878';
 const ROAD_DASH_COLOR = '#e5e5e4';
+const ROAD_SLUSH_COLOR = 'rgba(240, 248, 252, 0.26)';
+const SNOW_BANK_SHADOW_COLOR = 'rgba(176, 202, 218, 0.55)';
 const FENCE_COLOR = '#ffffff';
-
-/** Cloud drawing scale relative to the extracted sprite size (world units). */
-const CLOUD_WORLD_SCALE = 0.45;
-
-/** Cloud vertical placement range in world units. */
-const CLOUD_Y_MIN = 40;
-const CLOUD_Y_MAX = 400;
 
 /** Number of car sprites available in the road scene. */
 const CAR_COUNT = 25;
@@ -126,6 +121,12 @@ const CAR_COUNT = 25;
 const CAR_FILES: readonly string[] = Array.from(
     { length: CAR_COUNT },
     (_, index) => `screens/road/car-${index + 1}.png`,
+);
+
+/** Snow overlay paths for cars (relative to `assets/`). */
+const CAR_SNOW_FILES: readonly string[] = Array.from(
+    { length: CAR_COUNT },
+    (_, index) => `screens/road/snow/car-snow-${index + 1}.png`,
 );
 
 /** Maximum number of cars active on the road at the same time. */
@@ -188,14 +189,14 @@ const SMOKE_INTERVAL_MAX = 520;
 /** Hard cap on simultaneous dust/smoke particles. */
 const MAX_PARTICLES = 90;
 
-/** Shared cloud drift speed (world units/ms). */
-const CLOUD_DRIFT_SPEED = 0.012;
+/** Target number of falling snowflakes per world-unit width. */
+const SNOWFLAKE_DENSITY = 0.07;
 
-/** Minimum horizontal gap between cloud sprites (world units). */
-const CLOUD_MIN_GAP = 55;
+/** Minimum number of falling snowflakes. */
+const MIN_SNOWFLAKES = 38;
 
-/** Extra sky margin at the cycle ends (world units). */
-const CLOUD_CYCLE_MARGIN = 140;
+/** Maximum number of falling snowflakes. */
+const MAX_SNOWFLAKES = 150;
 
 /** Maximum simultaneous birds in the sky. */
 const MAX_BIRDS = 2;
@@ -341,6 +342,7 @@ const CAR_SIZE_SCALES: readonly number[] = [
 /** A loaded car image paired with its wheel metadata and size multiplier. */
 interface LoadedCar {
     img: HTMLImageElement;
+    snowImg: HTMLImageElement | null;
     wheels: readonly WheelSpec[];
     sizeScale: number;
 }
@@ -348,6 +350,7 @@ interface LoadedCar {
 /** Runtime state for one moving car. */
 interface CarState {
     img: HTMLImageElement;
+    snowImg: HTMLImageElement | null;
     lane: Lane;
     direction: 1 | -1;
     /** Progress (0..1) along the lane track. */
@@ -380,23 +383,39 @@ interface CarState {
     sizeScale: number;
 }
 
-/** A cloud sprite drifting slowly across the upper sky (world coordinates). */
-interface CloudState {
+/** One placed street block in the repeating row (world coordinates). */
+interface StreetBlockPlacement {
     img: HTMLImageElement;
-    /** Top-left position in world units within the cloud cycle. */
+    snowImg: HTMLImageElement | null;
     x: number;
-    y: number;
-    /** Draw size in world units. */
     width: number;
     height: number;
 }
 
-/** One placed street block in the repeating row (world coordinates). */
-interface StreetBlockPlacement {
-    img: HTMLImageElement;
+/** One gently falling snowflake (world coordinates). */
+interface Snowflake {
     x: number;
-    width: number;
-    height: number;
+    y: number;
+    /** Fall speed (world units/ms). */
+    vy: number;
+    /** Base horizontal drift (world units/ms). */
+    vx: number;
+    /** Horizontal sway amplitude (world units/ms). */
+    sway: number;
+    /** Sway phase (radians). */
+    phase: number;
+    /** Sway speed (rad/ms). */
+    phaseSpeed: number;
+    /** Flake radius in world units. */
+    radius: number;
+    /** Opacity. */
+    alpha: number;
+    /** Cached snowflake sprite index (shape variant). */
+    sprite: number;
+    /** Current rotation (radians). */
+    rotation: number;
+    /** Rotation speed (rad/ms). */
+    rotationSpeed: number;
 }
 
 /** A small flapping bird crossing the sky. */
@@ -469,8 +488,21 @@ export class RoadScreen extends BaseScreen {
     /** Loaded building/street block sprites. */
     private loadedBlocks: HTMLImageElement[] = [];
 
-    /** Loaded cloud sprites. */
-    private loadedCloudImages: HTMLImageElement[] = [];
+    /** Snow overlays aligned with `loadedBlocks`. */
+    private loadedBlockSnows: (HTMLImageElement | null)[] = [];
+
+    /** Cached sky + snow-capped hills backdrop (rebuilt on resize). */
+    private skyCacheCanvas: HTMLCanvasElement | null = null;
+
+    /** Canvas dimensions the sky cache was rendered for. */
+    private skyCacheW: number = 0;
+    private skyCacheH: number = 0;
+
+    /** Cached snowflake shape textures (soft dots, crystals, clusters). */
+    private snowSprites: HTMLCanvasElement[] = [];
+
+    /** Falling snowflakes (world coordinates). */
+    private snowflakes: Snowflake[] = [];
 
     /** Current repeating street row layout for the visible world width. */
     private streetBlocks: StreetBlockPlacement[] = [];
@@ -484,9 +516,6 @@ export class RoadScreen extends BaseScreen {
     /** Last placed block index (prevents repeats across deck refills). */
     private lastBlockIndex: number = -1;
 
-    /** Length of the seamless non-overlapping cloud drift cycle (world units). */
-    private cloudCycleLength: number = 0;
-
     /** Currently active car instances (at most `MAX_ACTIVE_CARS`). */
     private cars: CarState[] = [];
 
@@ -495,9 +524,6 @@ export class RoadScreen extends BaseScreen {
 
     /** Active dust/smoke particles. */
     private particles: Particle[] = [];
-
-    /** Soft clouds drifting across the upper sky. */
-    private clouds: CloudState[] = [];
 
     /** Small birds currently crossing the sky. */
     private birds: BirdState[] = [];
@@ -537,14 +563,24 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Loads street blocks, clouds, and all 25 car sprites.
+     * Loads street blocks, snow overlays, and all 25 car sprites.
      * Any failed image is skipped.
      */
     private async _loadAssets(): Promise<void> {
         const blocks: HTMLImageElement[] = [];
-        for (const file of STREET_BLOCK_FILES) {
+        const blockSnows: (HTMLImageElement | null)[] = [];
+        for (let index = 0; index < STREET_BLOCK_FILES.length; index++) {
+            const file = STREET_BLOCK_FILES[index];
             try {
-                blocks.push(await this._loadImage(file));
+                const img = await this._loadImage(file);
+                let snowImg: HTMLImageElement | null = null;
+                try {
+                    snowImg = await this._loadImage(STREET_BLOCK_SNOW_FILES[index]);
+                } catch (err) {
+                    console.error(`[Road] Failed to load ${STREET_BLOCK_SNOW_FILES[index]}`, err);
+                }
+                blocks.push(img);
+                blockSnows.push(snowImg);
             } catch (err) {
                 console.error(`[Road] Failed to load ${file}`, err);
             }
@@ -553,26 +589,21 @@ export class RoadScreen extends BaseScreen {
             }
         }
         this.loadedBlocks = blocks;
-
-        const cloudImages: HTMLImageElement[] = [];
-        for (const file of CLOUD_FILES) {
-            try {
-                cloudImages.push(await this._loadImage(file));
-            } catch (err) {
-                console.error(`[Road] Failed to load ${file}`, err);
-            }
-            if (this.disposed) {
-                return;
-            }
-        }
-        this.loadedCloudImages = cloudImages;
+        this.loadedBlockSnows = blockSnows;
 
         const loaded: LoadedCar[] = [];
         for (let index = 0; index < CAR_FILES.length; index++) {
             try {
                 const img = await this._loadImage(CAR_FILES[index]);
+                let snowImg: HTMLImageElement | null = null;
+                try {
+                    snowImg = await this._loadImage(CAR_SNOW_FILES[index]);
+                } catch (err) {
+                    console.error(`[Road] Failed to load ${CAR_SNOW_FILES[index]}`, err);
+                }
                 loaded.push({
                     img,
+                    snowImg,
                     wheels: CAR_WHEEL_SPECS[index] ?? [],
                     sizeScale: CAR_SIZE_SCALES[index] ?? 1,
                 });
@@ -586,10 +617,7 @@ export class RoadScreen extends BaseScreen {
 
         this.loadedCars = loaded;
         this.ready = loaded.length > 0;
-        console.log(
-            `[Road] Loaded ${loaded.length} car sprites, ${blocks.length} street blocks, ` +
-            `${cloudImages.length} cloud sprites`,
-        );
+        console.log(`[Road] Loaded ${loaded.length} car sprites, ${blocks.length} street blocks`);
     }
 
     /**
@@ -697,6 +725,7 @@ export class RoadScreen extends BaseScreen {
         const config = LANES[lane];
         this.cars.push({
             img: loaded.img,
+            snowImg: loaded.snowImg,
             lane,
             direction: config.direction,
             progress: initialProgress,
@@ -872,7 +901,7 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Rebuilds the street row and cloud layout whenever the visible world
+     * Rebuilds the street row and snow layout whenever the visible world
      * width changes (first frame or viewport resize).
      *
      * @param layout - current layout
@@ -883,7 +912,7 @@ export class RoadScreen extends BaseScreen {
         }
         this.streetWorldWidth = layout.worldW;
         this._rebuildStreetBlocks(layout.worldW);
-        this._rebuildClouds(layout.worldW);
+        this._rebuildSnow(layout.worldW);
     }
 
     /**
@@ -927,12 +956,14 @@ export class RoadScreen extends BaseScreen {
         let guard = 0;
         while (x < worldW + 200 && guard < 500) {
             guard++;
-            const img = this.loadedBlocks[this._nextBlockIndex(this.loadedBlocks.length)];
+            const blockIndex = this._nextBlockIndex(this.loadedBlocks.length);
+            const img = this.loadedBlocks[blockIndex];
             if (!img) {
                 break;
             }
             this.streetBlocks.push({
                 img,
+                snowImg: this.loadedBlockSnows[blockIndex] ?? null,
                 x,
                 width: img.naturalWidth,
                 height: img.naturalHeight,
@@ -942,51 +973,129 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Rebuilds drifting cloud sprites across the visible sky width.
+     * Builds cached snowflake shape textures: a soft round flake, a six-arm
+     * crystal, a soft cluster, and a small four-arm sparkle.
+     */
+    private _createSnowSprites(): void {
+        this.snowSprites = [];
+        if (typeof document === 'undefined') {
+            return;
+        }
+        const size = 64;
+        const center = size / 2;
+        const makeCanvas = (): [HTMLCanvasElement, CanvasRenderingContext2D] => {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            return [canvas, canvas.getContext('2d')!];
+        };
+        const drawSoftDot = (
+            ctx: CanvasRenderingContext2D,
+            x: number,
+            y: number,
+            radius: number,
+            alpha: number,
+        ): void => {
+            const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+            grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+            grad.addColorStop(0.55, `rgba(255, 255, 255, ${alpha * 0.9})`);
+            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+        };
+        const drawSpokes = (
+            ctx: CanvasRenderingContext2D,
+            arms: number,
+            radius: number,
+            lineWidth: number,
+        ): void => {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+            ctx.lineWidth = lineWidth;
+            ctx.lineCap = 'round';
+            for (let i = 0; i < arms; i++) {
+                const angle = (Math.PI * 2 * i) / arms;
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.lineTo(center + Math.cos(angle) * radius, center + Math.sin(angle) * radius);
+                ctx.stroke();
+            }
+        };
+
+        // 0: soft blurred round flake.
+        const [softCanvas, softCtx] = makeCanvas();
+        drawSoftDot(softCtx, center, center, 22, 0.95);
+        this.snowSprites.push(softCanvas);
+
+        // 1: six-arm crystal.
+        const [crystalCanvas, crystalCtx] = makeCanvas();
+        drawSpokes(crystalCtx, 6, 24, 3.0);
+        crystalCtx.fillStyle = 'rgba(255, 255, 255, 0.98)';
+        crystalCtx.beginPath();
+        crystalCtx.arc(center, center, 3.6, 0, Math.PI * 2);
+        crystalCtx.fill();
+        this.snowSprites.push(crystalCanvas);
+
+        // 2: soft cluster of overlapping blobs.
+        const [clusterCanvas, clusterCtx] = makeCanvas();
+        drawSoftDot(clusterCtx, center - 4, center + 2, 15, 0.9);
+        drawSoftDot(clusterCtx, center + 9, center - 4, 11, 0.8);
+        drawSoftDot(clusterCtx, center + 2, center + 10, 9, 0.75);
+        this.snowSprites.push(clusterCanvas);
+
+        // 3: four-arm sparkle.
+        const [sparkleCanvas, sparkleCtx] = makeCanvas();
+        drawSpokes(sparkleCtx, 4, 23, 2.7);
+        drawSoftDot(sparkleCtx, center, center, 10, 0.88);
+        this.snowSprites.push(sparkleCanvas);
+    }
+
+    /**
+     * Rebuilds gently falling snowflakes across the visible world.
      *
      * @param worldW - visible world width
      */
-    private _rebuildClouds(worldW: number): void {
-        this.clouds = [];
-        this.cloudCycleLength = 0;
-        if (this.loadedCloudImages.length === 0 || worldW <= 0) {
+    private _rebuildSnow(worldW: number): void {
+        this.snowflakes = [];
+        if (worldW <= 0) {
             return;
         }
-        const count = Math.max(2, Math.ceil(worldW / 520) + 1);
-        const pending: { img: HTMLImageElement; width: number; height: number; y: number }[] = [];
-        let totalWidth = 0;
-        let maxWidth = 0;
-        for (let i = 0; i < count; i++) {
-            const img = this.loadedCloudImages[Math.floor(Math.random() * this.loadedCloudImages.length)];
-            const scaleFactor = CLOUD_WORLD_SCALE * (0.8 + Math.random() * 0.45);
-            const width = img.naturalWidth * scaleFactor;
-            const height = img.naturalHeight * scaleFactor;
-            totalWidth += width;
-            maxWidth = Math.max(maxWidth, width);
-            pending.push({
-                img,
-                width,
-                height,
-                y: CLOUD_Y_MIN + Math.random() * (CLOUD_Y_MAX - CLOUD_Y_MIN),
-            });
+        if (this.snowSprites.length === 0) {
+            this._createSnowSprites();
         }
-        const cycle = Math.max(
-            worldW + maxWidth + CLOUD_CYCLE_MARGIN,
-            totalWidth + count * CLOUD_MIN_GAP,
+        const count = Math.min(
+            MAX_SNOWFLAKES,
+            Math.max(MIN_SNOWFLAKES, Math.round(worldW * SNOWFLAKE_DENSITY)),
         );
-        const gap = (cycle - totalWidth) / count;
-        let cursor = Math.random() * gap;
-        for (const item of pending) {
-            this.clouds.push({
-                img: item.img,
-                x: cursor,
-                y: item.y,
-                width: item.width,
-                height: item.height,
+        for (let i = 0; i < count; i++) {
+            const roll = Math.random();
+            const sprite = roll < 0.36 ? 0 : roll < 0.64 ? 1 : roll < 0.82 ? 2 : 3;
+            const depth = 0.55 + Math.random() * 0.8;
+            const baseRadius = sprite === 0 ? 1.0 : 1.25;
+            const radius = baseRadius * (1.15 + Math.random() * 2.5) * depth;
+            let alpha = 0.7 + Math.random() * 0.28;
+            if (sprite === 0 && radius > 2.6) {
+                alpha *= 0.78;
+            }
+            const spinny = sprite === 1 || sprite === 3;
+            this.snowflakes.push({
+                x: Math.random() * worldW,
+                y: Math.random() * WORLD_HEIGHT,
+                vy: (0.022 + radius * 0.009 + Math.random() * 0.012) * (0.8 + depth * 0.35),
+                vx: 0.003 + Math.random() * 0.012,
+                sway: 0.004 + Math.random() * 0.012,
+                phase: Math.random() * Math.PI * 2,
+                phaseSpeed: 0.001 + Math.random() * 0.0025,
+                radius,
+                alpha,
+                sprite,
+                rotation: Math.random() * Math.PI * 2,
+                rotationSpeed: spinny
+                    ? (Math.random() - 0.5) * 0.004
+                    : (Math.random() - 0.5) * 0.0015,
             });
-            cursor += item.width + gap;
         }
-        this.cloudCycleLength = cycle;
     }
 
     /**
@@ -1019,8 +1128,7 @@ export class RoadScreen extends BaseScreen {
         this.cars = [];
         this.carDeck = [];
         this.particles = [];
-        this.clouds = [];
-        this.cloudCycleLength = 0;
+        this.snowflakes = [];
         this.streetBlocks = [];
         this.streetWorldWidth = -1;
         this.blockDeck = [];
@@ -1060,9 +1168,23 @@ export class RoadScreen extends BaseScreen {
             return;
         }
 
-        if (this.cloudCycleLength > 0) {
-            for (const cloud of this.clouds) {
-                cloud.x = (cloud.x + CLOUD_DRIFT_SPEED * frameDelta) % this.cloudCycleLength;
+        for (const flake of this.snowflakes) {
+            flake.phase += flake.phaseSpeed * frameDelta;
+            flake.rotation += flake.rotationSpeed * frameDelta;
+            flake.x += (
+                flake.vx +
+                Math.cos(flake.phase) * flake.sway +
+                Math.cos(flake.phase * 0.43 + 1.1) * flake.sway * 0.35
+            ) * frameDelta;
+            flake.y += flake.vy * frameDelta;
+            if (flake.y > WORLD_HEIGHT + flake.radius) {
+                flake.y = -flake.radius;
+                flake.x = Math.random() * layout.worldW;
+            }
+            if (flake.x < -flake.radius) {
+                flake.x += layout.worldW + flake.radius * 2;
+            } else if (flake.x > layout.worldW + flake.radius) {
+                flake.x -= layout.worldW + flake.radius * 2;
             }
         }
 
@@ -1181,14 +1303,17 @@ export class RoadScreen extends BaseScreen {
     }
 
     /**
-     * Draws one rolling hill layer as a filled sine-wave silhouette.
+     * Draws one rolling hill layer as a filled sine-wave silhouette, plus an
+     * irregular snow cap covering the upper part of the hills.
      *
-     * @param ctx       - canvas context
-     * @param layout    - current layout
-     * @param base      - hill baseline in world units
-     * @param baseAmp   - base height in world units
-     * @param waves     - wave components added to the silhouette
-     * @param color     - fill color
+     * @param ctx        - canvas context
+     * @param layout     - current layout
+     * @param base       - hill baseline in world units
+     * @param baseAmp    - base height in world units
+     * @param waves      - wave components added to the silhouette
+     * @param color      - base hill fill color
+     * @param snowRgb    - "r, g, b" snow-cap color components
+     * @param snowPhase  - phase offset for the snowline shape
      */
     private _drawHillLayer(
         ctx: CanvasRenderingContext2D,
@@ -1197,24 +1322,30 @@ export class RoadScreen extends BaseScreen {
         baseAmp: number,
         waves: readonly { amp: number; period: number; phase: number }[],
         color: string,
+        snowRgb: string,
+        snowPhase: number,
     ): void {
         const scale = layout.scale;
         const worldW = layout.worldW;
         const step = 8;
-        ctx.beginPath();
-        let first = true;
+        const points: { x: number; y: number; localH: number }[] = [];
         for (let x = 0; x <= worldW + step; x += step) {
             const wx = Math.min(x, worldW);
             let h = baseAmp;
             for (const wave of waves) {
                 h += wave.amp * Math.sin((Math.PI * 2 * wx) / wave.period + wave.phase);
             }
-            const sy = (base - h) * scale;
-            if (first) {
-                ctx.moveTo(wx * scale, sy);
-                first = false;
+            const topY = base - h;
+            points.push({ x: wx, y: topY, localH: Math.max(0, LAWN_TOP_Y - topY) });
+        }
+
+        ctx.beginPath();
+        for (let i = 0; i < points.length; i++) {
+            const p = points[i];
+            if (i === 0) {
+                ctx.moveTo(p.x * scale, p.y * scale);
             } else {
-                ctx.lineTo(wx * scale, sy);
+                ctx.lineTo(p.x * scale, p.y * scale);
             }
         }
         ctx.lineTo(worldW * scale, LAWN_TOP_Y * scale);
@@ -1222,28 +1353,94 @@ export class RoadScreen extends BaseScreen {
         ctx.closePath();
         ctx.fillStyle = color;
         ctx.fill();
+
+        const maxX = points[points.length - 1].x;
+        const fineStep = 2.5;
+        for (let x = 0; x < maxX; x += fineStep) {
+            const x1 = Math.min(x + fineStep, maxX);
+            const xm = (x + x1) / 2;
+            let h = baseAmp;
+            for (const wave of waves) {
+                h += wave.amp * Math.sin((Math.PI * 2 * xm) / wave.period + wave.phase);
+            }
+            const topY = base - h;
+            const localH = LAWN_TOP_Y - topY;
+            if (localH <= 3) {
+                continue;
+            }
+            const ratio = 0.3 +
+                0.09 * Math.sin(xm / 75 + snowPhase) +
+                0.08 * Math.sin(xm / 29 + snowPhase * 1.7) +
+                0.065 * Math.sin(xm / 13 + snowPhase * 2.3) +
+                0.05 * Math.sin(xm / 6.1 + snowPhase * 3.1) +
+                0.035 * Math.sin(xm / 2.7 + snowPhase * 4.3) +
+                0.02 * Math.sin(xm / 1.3 + snowPhase * 5.1);
+            const clampedRatio = Math.max(0.08, Math.min(0.58, ratio));
+            const depth = Math.max(1.5, localH * clampedRatio);
+            const grad = ctx.createLinearGradient(
+                0,
+                topY * scale,
+                0,
+                (topY + depth) * scale,
+            );
+            grad.addColorStop(0, `rgba(${snowRgb}, 0.96)`);
+            grad.addColorStop(0.3, `rgba(${snowRgb}, 0.78)`);
+            grad.addColorStop(0.6, `rgba(${snowRgb}, 0.4)`);
+            grad.addColorStop(0.85, `rgba(${snowRgb}, 0.12)`);
+            grad.addColorStop(1, `rgba(${snowRgb}, 0)`);
+            ctx.fillStyle = grad;
+            ctx.fillRect(
+                x * scale,
+                topY * scale,
+                (x1 - x) * scale + 0.7,
+                depth * scale,
+            );
+        }
     }
 
     /**
-     * Draws the flat sky, sun, layered hills, and drifting cloud sprites.
+     * Draws the flat sky and layered hills.
      *
      * @param ctx    - canvas context
      * @param layout - current layout
      */
     private _drawSkyBackdrop(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
-        const scale = layout.scale;
         const canvasW = this.canvas.width;
         const canvasH = this.canvas.height;
+        if (
+            this.skyCacheCanvas === null ||
+            this.skyCacheW !== canvasW ||
+            this.skyCacheH !== canvasH
+        ) {
+            const cache = document.createElement('canvas');
+            cache.width = canvasW;
+            cache.height = canvasH;
+            const cacheCtx = cache.getContext('2d')!;
+            this._renderSkyBackdrop(cacheCtx, layout, canvasW, canvasH);
+            this.skyCacheCanvas = cache;
+            this.skyCacheW = canvasW;
+            this.skyCacheH = canvasH;
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(this.skyCacheCanvas, 0, 0);
+    }
+
+    /**
+     * Renders the static sky and snow-capped hills into the backdrop cache.
+     *
+     * @param ctx     - target context
+     * @param layout  - current layout
+     * @param canvasW - canvas width in px
+     * @param canvasH - canvas height in px
+     */
+    private _renderSkyBackdrop(
+        ctx: CanvasRenderingContext2D,
+        layout: SceneLayout,
+        canvasW: number,
+        canvasH: number,
+    ): void {
         ctx.fillStyle = SKY_COLOR;
         ctx.fillRect(0, 0, canvasW, canvasH);
-
-        const sunX = layout.worldW * 0.62;
-        const sunY = 170;
-        const sunR = 65;
-        ctx.fillStyle = SUN_COLOR;
-        ctx.beginPath();
-        ctx.arc(sunX * scale, sunY * scale, sunR * scale, 0, Math.PI * 2);
-        ctx.fill();
 
         this._drawHillLayer(
             ctx, layout, 1050, 230,
@@ -1253,6 +1450,8 @@ export class RoadScreen extends BaseScreen {
                 { amp: 18, period: 260, phase: 2.2 },
             ],
             HILL_FAR_COLOR,
+            '232, 245, 252',
+            0.6,
         );
         this._drawHillLayer(
             ctx, layout, 1065, 170,
@@ -1262,8 +1461,9 @@ export class RoadScreen extends BaseScreen {
                 { amp: 15, period: 205, phase: 1.4 },
             ],
             HILL_NEAR_COLOR,
+            '248, 252, 255',
+            2.1,
         );
-        this._drawClouds(ctx, layout);
     }
 
     /**
@@ -1283,17 +1483,18 @@ export class RoadScreen extends BaseScreen {
 
         ctx.imageSmoothingEnabled = true;
         for (const block of this.streetBlocks) {
-            ctx.drawImage(
-                block.img,
-                block.x * scale,
-                (BUILDING_BASE_Y - block.height) * scale,
-                block.width * scale,
-                block.height * scale,
-            );
+            const drawX = block.x * scale;
+            const drawY = (BUILDING_BASE_Y - block.height) * scale;
+            const drawW = block.width * scale;
+            const drawH = block.height * scale;
+            ctx.drawImage(block.img, drawX, drawY, drawW, drawH);
+            if (block.snowImg) {
+                ctx.drawImage(block.snowImg, drawX, drawY, drawW, drawH);
+            }
         }
 
-        fill(0, LAWN_TOP_Y, worldW, LAWN_BOTTOM_Y - LAWN_TOP_Y, LAWN_COLOR);
-        fill(0, LAWN_DARK_TOP_Y, worldW, LAWN_BOTTOM_Y - LAWN_DARK_TOP_Y, LAWN_DARK_COLOR);
+        fill(0, LAWN_TOP_Y, worldW, LAWN_BOTTOM_Y - LAWN_TOP_Y, SNOW_GROUND_COLOR);
+        fill(0, LAWN_DARK_TOP_Y, worldW, LAWN_BOTTOM_Y - LAWN_DARK_TOP_Y, SNOW_SHADE_COLOR);
 
         fill(0, FENCE_RAIL_TOP_A, worldW, FENCE_RAIL_HEIGHT, FENCE_COLOR);
         fill(0, FENCE_RAIL_TOP_B, worldW, FENCE_RAIL_HEIGHT, FENCE_COLOR);
@@ -1314,8 +1515,23 @@ export class RoadScreen extends BaseScreen {
             ctx.fill();
         }
 
-        fill(0, LAWN_BOTTOM_Y, worldW, SIDEWALK_BOTTOM_Y - LAWN_BOTTOM_Y, SIDEWALK_COLOR);
+        fill(0, LAWN_BOTTOM_Y, worldW, SIDEWALK_BOTTOM_Y - LAWN_BOTTOM_Y, SNOW_SIDEWALK_COLOR);
         fill(0, ROAD_TOP_Y, worldW, ROAD_BOTTOM_Y - ROAD_TOP_Y, ROAD_COLOR);
+
+        const slushCenterY = ROAD_DASH_TOP_Y + ROAD_DASH_HEIGHT / 2;
+        ctx.beginPath();
+        for (let x = 0; x <= worldW + 8; x += 8) {
+            const wx = Math.min(x, worldW);
+            const half = 2.4 + 1.3 * Math.sin(wx / 37 + 0.6) + 0.7 * Math.sin(wx / 15 + 2.0);
+            ctx.lineTo(wx * scale, (slushCenterY - Math.max(0.4, half)) * scale);
+        }
+        for (let x = worldW; x >= 0; x -= 8) {
+            const half = 2.4 + 1.3 * Math.sin(x / 37 + 0.6) + 0.7 * Math.sin(x / 15 + 2.0);
+            ctx.lineTo(x * scale, (slushCenterY + Math.max(0.4, half)) * scale);
+        }
+        ctx.closePath();
+        ctx.fillStyle = ROAD_SLUSH_COLOR;
+        ctx.fill();
 
         ctx.fillStyle = ROAD_DASH_COLOR;
         for (let x = -ROAD_DASH_PERIOD + 20; x < worldW + ROAD_DASH_PERIOD; x += ROAD_DASH_PERIOD) {
@@ -1327,39 +1543,67 @@ export class RoadScreen extends BaseScreen {
             );
         }
 
-        fill(0, ROAD_BOTTOM_Y, worldW, 1222 - ROAD_BOTTOM_Y, SIDEWALK_COLOR);
-        fill(0, 1222, worldW, BOTTOM_GRASS_DARK_END_Y - 1222, LAWN_DARK_COLOR);
-        fill(0, BOTTOM_GRASS_DARK_END_Y, worldW, WORLD_HEIGHT - BOTTOM_GRASS_DARK_END_Y, LAWN_COLOR);
+        fill(0, ROAD_BOTTOM_Y, worldW, WORLD_HEIGHT - ROAD_BOTTOM_Y, SNOW_GROUND_COLOR);
+        fill(0, BOTTOM_GRASS_DARK_END_Y, worldW, WORLD_HEIGHT - BOTTOM_GRASS_DARK_END_Y, SNOW_SHADE_COLOR);
+
+        this._drawSnowBanks(ctx, layout);
     }
 
     /**
-     * Draws the extracted cloud sprites drifting across the upper sky.
+     * Draws plowed snow-bank drifts along the top and bottom road edges.
      *
      * @param ctx    - canvas context
      * @param layout - current layout
      */
-    private _drawClouds(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
+    private _drawSnowBanks(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
         const scale = layout.scale;
-        const cycle = this.cloudCycleLength;
-        if (cycle <= 0) {
-            return;
+        const worldW = layout.worldW;
+        const step = 6;
+        const topAnchor = ROAD_TOP_Y - 5;
+        const topDepth = (x: number): number =>
+            4.5 + 3.2 * Math.sin(x / 44 + 0.7) + 1.8 * Math.sin(x / 18 + 2.1);
+
+        ctx.beginPath();
+        ctx.moveTo(0, topAnchor * scale);
+        ctx.lineTo(0, (ROAD_TOP_Y + topDepth(0)) * scale);
+        for (let x = step; x <= worldW + step; x += step) {
+            const wx = Math.min(x, worldW);
+            ctx.lineTo(wx * scale, (ROAD_TOP_Y + topDepth(wx)) * scale);
         }
-        ctx.imageSmoothingEnabled = true;
-        for (const cloud of this.clouds) {
-            for (const shift of [-cycle, 0, cycle]) {
-                const x = cloud.x + shift;
-                if (x > layout.worldW || x + cloud.width < 0) {
-                    continue;
-                }
-                ctx.drawImage(
-                    cloud.img,
-                    x * scale,
-                    cloud.y * scale,
-                    cloud.width * scale,
-                    cloud.height * scale,
-                );
+        ctx.lineTo(worldW * scale, topAnchor * scale);
+        ctx.closePath();
+        ctx.fillStyle = SNOW_BANK_COLOR;
+        ctx.fill();
+
+        ctx.beginPath();
+        for (let x = 0; x <= worldW + step; x += step) {
+            const wx = Math.min(x, worldW);
+            const y = (ROAD_TOP_Y + topDepth(wx) + 0.8) * scale;
+            if (x === 0) {
+                ctx.moveTo(wx * scale, y);
+            } else {
+                ctx.lineTo(wx * scale, y);
             }
         }
+        ctx.strokeStyle = SNOW_BANK_SHADOW_COLOR;
+        ctx.lineWidth = Math.max(1, 1.6 * scale);
+        ctx.stroke();
+
+        const bottomAnchor = ROAD_BOTTOM_Y - 2;
+        const bottomDepth = (x: number): number =>
+            9 + 3.4 * Math.sin(x / 51 + 2.4) + 1.9 * Math.sin(x / 22 + 0.5);
+
+        ctx.beginPath();
+        ctx.moveTo(0, bottomAnchor * scale);
+        ctx.lineTo(0, (ROAD_BOTTOM_Y + bottomDepth(0)) * scale);
+        for (let x = step; x <= worldW + step; x += step) {
+            const wx = Math.min(x, worldW);
+            ctx.lineTo(wx * scale, (ROAD_BOTTOM_Y + bottomDepth(wx)) * scale);
+        }
+        ctx.lineTo(worldW * scale, bottomAnchor * scale);
+        ctx.closePath();
+        ctx.fillStyle = SNOW_BANK_COLOR;
+        ctx.fill();
     }
 
     /**
@@ -1511,6 +1755,9 @@ export class RoadScreen extends BaseScreen {
             }
             ctx.imageSmoothingEnabled = true;
             ctx.drawImage(car.img, -pose.width / 2, -pose.height / 2, pose.width, pose.height);
+            if (car.snowImg) {
+                ctx.drawImage(car.snowImg, -pose.width / 2, -pose.height / 2, pose.width, pose.height);
+            }
 
             if (car.wheels.length > 0) {
                 for (const wheel of car.wheels) {
@@ -1565,6 +1812,33 @@ export class RoadScreen extends BaseScreen {
         this._drawParticles(ctx);
         this._drawLane(ctx, 'upper', layout, canvasW, travel);
         this._drawLane(ctx, 'lower', layout, canvasW, travel);
+        this._drawSnowflakes(ctx, layout);
+    }
+
+    /**
+     * Draws all falling snowflakes in the foreground.
+     *
+     * @param ctx    - canvas context
+     * @param layout - current layout
+     */
+    private _drawSnowflakes(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
+        const scale = layout.scale;
+        if (this.snowSprites.length === 0) {
+            return;
+        }
+        for (const flake of this.snowflakes) {
+            const sprite = this.snowSprites[flake.sprite % this.snowSprites.length];
+            const drawSize = flake.radius * 2.667 * scale;
+            if (!sprite || drawSize < 0.4) {
+                continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = flake.alpha;
+            ctx.translate(flake.x * scale, flake.y * scale);
+            ctx.rotate(flake.rotation);
+            ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+            ctx.restore();
+        }
     }
 
     /**
@@ -1575,8 +1849,10 @@ export class RoadScreen extends BaseScreen {
         this.canvas.height = height;
         this.streetWorldWidth = -1;
         this.streetBlocks = [];
-        this.clouds = [];
-        this.cloudCycleLength = 0;
+        this.snowflakes = [];
+        this.skyCacheCanvas = null;
+        this.skyCacheW = 0;
+        this.skyCacheH = 0;
     }
 
     /**
@@ -1587,7 +1863,6 @@ export class RoadScreen extends BaseScreen {
         this.stop();
         this.loadedCars = [];
         this.loadedBlocks = [];
-        this.loadedCloudImages = [];
         this.streetBlocks = [];
         this.streetWorldWidth = -1;
         this.blockDeck = [];
@@ -1595,8 +1870,12 @@ export class RoadScreen extends BaseScreen {
         this.cars = [];
         this.carDeck = [];
         this.particles = [];
-        this.clouds = [];
-        this.cloudCycleLength = 0;
+        this.snowflakes = [];
+        this.snowSprites = [];
+        this.skyCacheCanvas = null;
+        this.skyCacheW = 0;
+        this.skyCacheH = 0;
+        this.loadedBlockSnows = [];
         this.birds = [];
         this.ready = false;
     }

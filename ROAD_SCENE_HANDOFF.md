@@ -30,17 +30,27 @@ continuing on another machine.
   `assets/screens/road/street/`:
   - `block-1.png` … `block-8.png` — building/tree blocks (transparent PNG,
     half-resolution world units, bottom-aligned at `BUILDING_BASE_Y = 999`).
-  - `cloud-1.png` … `cloud-4.png` — cloud sprites.
+  - `block-snow-1.png` … `block-snow-8.png` — snow-cap overlays.
+  - `snow/car-snow-1.png` … `car-snow-25.png` — car snow-cap overlays.
 - `RoadScreen.ts` uses a fixed world coordinate system (`WORLD_HEIGHT = 1250`,
   matching the EPS at half resolution) scaled by `canvasHeight / 1250`; the
   visible world width is `canvasWidth / scale`. Everything scales uniformly,
   so narrow views show fewer buildings and wide views show many more.
 - Street blocks are placed in a shuffled no-repeat deck until the visible
   width is covered; layout is rebuilt on resize (`resize()` clears the cached
-  world width / blocks / clouds).
-- Sky, sun, two layered hills, lawn strip, picket fence + rails, sidewalk,
-  two-lane road with dashed line, curbs, and bottom grass are drawn
-  procedurally in Canvas2D using colors sampled from the EPS.
+  world width / blocks / snow).
+- Sky, two layered hills with irregular snow caps on their upper slopes, snow-covered lawn strip, picket fence + rails,
+  snow-dusted sidewalk, plowed two-lane road with dashed line and subtle
+  center slush strip, plowed snowbanks along both road edges
+  (`_drawSnowBanks`), and snow-covered bottom verge are drawn procedurally in
+  Canvas2D using colors sampled from the EPS. (The sun and clouds were
+  removed for a wintry look.)
+- Winter weather adds gentle falling snow (`_rebuildSnow` /
+  `_drawSnowflakes`) with four cached Canvas2D flake shapes (soft dot, six-arm
+  crystal, soft cluster, four-arm sparkle), depth/size variation, sway and
+  slow rotation. Snow-cap overlays are generated from the top silhouette of
+  each block and car sprite (`street/block-snow-1..8.png`,
+  `snow/car-snow-1..25.png`). Clouds and sun have been removed.
 - The old `assets/screens/road/background.jpg` is now unused (left on disk).
 
 ### Traffic behavior
@@ -82,9 +92,8 @@ continuing on another machine.
   0.16–0.34 * layout.scale px amplitude) plus a soft ground shadow ellipse.
 - **Dust & smoke**: small rear-wheel dust particles (rear-most wheel, plus
   close dual rear axles) and tiny exhaust smoke puffs from the rear.
-- **Sky life**: drifting cloud sprites (rebuilt from the EPS clouds) arranged
-  on a seamless cycle with a guaranteed minimum gap and shared drift speed so
-  they never overlap, plus occasional small flapping birds crossing the sky.
+- **Sky life**: clean flat sky (sun and clouds removed) with gentle falling
+  snow and occasional small flapping birds crossing the sky.
 
 ### Asset extraction (cars)
 
@@ -172,11 +181,11 @@ was already untracked before this branch work).
 - `SPEED_VARIATION_AMPLITUDE`, `SPEED_VARIATION_PERIOD_MIN/MAX`
 - `MEET_DISTANCE_BG`, `MEET_SLOW_FACTOR`, `SPEED_RESPONSE_MS`
 - `DUST_EMIT_INTERVAL`, `SMOKE_INTERVAL_MIN/MAX`, `MAX_PARTICLES`
-- `MAX_CLOUDS`, `CLOUD_DRIFT_MIN/MAX`
+- `SNOWFLAKE_DENSITY`, `MIN_SNOWFLAKES`, `MAX_SNOWFLAKES`
 - `MAX_BIRDS`, `INITIAL_BIRD_DELAY`, `BIRD_SPAWN_DELAY_MIN/MAX`
 - `WORLD_HEIGHT` and world-band constants (`BUILDING_BASE_Y`, `ROAD_TOP_Y`,
   `ROAD_BOTTOM_Y`, fence geometry, colors) for the modular streetscape
-- `STREET_BLOCK_FILES` / `CLOUD_FILES` and `CLOUD_WORLD_SCALE`
+- `STREET_BLOCK_FILES` / `STREET_BLOCK_SNOW_FILES` / `CAR_SNOW_FILES`
 - `LANES.{upper,lower}.{groundY,spriteScale,speedBgPxPerMs}` (base scale)
 - `GLOBAL_CAR_SIZE_SCALE` (global boost applied to all vehicles, currently 1.3)
 - `CAR_SIZE_SCALES` (per-vehicle relative size multiplier, 1 = standard car)
