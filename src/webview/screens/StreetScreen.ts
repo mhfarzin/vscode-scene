@@ -10,11 +10,12 @@
  *      sprites (`car-1..25.png`) and 4 motorbike sprites (`bike-1..4.png`)
  *
  * Layout is computed in a fixed world coordinate system (WORLD_HEIGHT =
- * 1250 units, matching the EPS artwork at half resolution). Everything is
- * scaled uniformly by `canvasHeight / WORLD_HEIGHT`; the visible world width
- * follows the viewport width. Street blocks are shuffled into a repeating
- * row until the full width is covered, so narrow views show ~3 buildings
- * while wide views show ~10.
+ * 1250 units, matching the EPS artwork at half resolution). Large views scale
+ * by `canvasHeight / WORLD_HEIGHT` so the whole scene fits. Short views zoom
+ * in on the bottom-anchored street content (`FOCUS_WORLD_HEIGHT`) to crop the
+ * empty upper sky and keep buildings and vehicles legible. The visible world
+ * width follows the viewport width; street blocks are shuffled into a
+ * repeating row until the full width is covered.
  *
  * Traffic is calm: at most `MAX_ACTIVE_CARS` (2) cars are on the street at
  * once, one per lane, so they can never collide. Each car enters from
@@ -78,6 +79,21 @@ const STREET_BLOCK_SNOW_FILES: readonly string[] = Array.from(
 
 /** World height in layout units; everything scales by canvasHeight / WORLD_HEIGHT. */
 const WORLD_HEIGHT = 1250;
+
+/**
+ * Bottom-anchored world height kept visible when the view is too short for the
+ * full world. Crops the empty upper sky so the street content stays readable.
+ */
+const FOCUS_WORLD_HEIGHT = 640;
+
+/** Minimum visible world width (about one street block) before zoom stops. */
+const MIN_VISIBLE_WORLD_WIDTH = 450;
+
+/** Minimum scale for short views so buildings and vehicles stay legible. */
+const MIN_SCENE_SCALE = 0.6;
+
+/** World Y above which birds fly (above the hills and rooftops). */
+const BIRD_SKY_BOTTOM_WORLD_Y = 650;
 
 /** World-space vertical layout bands (half-resolution EPS coordinates). */
 const BUILDING_BASE_Y = 999;
@@ -520,12 +536,16 @@ interface CarPose {
     height: number;
 }
 
-/** Computed world-to-screen scale and visible world width. */
+/** Computed world-to-screen scale and visible world area. */
 interface SceneLayout {
-    /** Screen pixels per world unit (canvasHeight / WORLD_HEIGHT). */
+    /** Screen pixels per world unit. */
     scale: number;
     /** Visible world width (canvasWidth / scale). */
     worldW: number;
+    /** Screen-space Y offset for world coordinates (negative when zoomed in). */
+    offsetY: number;
+    /** Top visible world Y (0 when the whole world fits, > 0 when zoomed in). */
+    topWorldY: number;
 }
 
 // --------------------------------------------------------------------------
@@ -844,8 +864,20 @@ export class StreetScreen extends BaseScreen {
      * @returns scale and visible world width
      */
     private _getLayout(width: number, height: number): SceneLayout {
-        const scale = height / WORLD_HEIGHT;
-        return { scale, worldW: scale > 0 ? width / scale : 0 };
+        const baseScale = height / WORLD_HEIGHT;
+        const zoomScale = Math.min(
+            MIN_SCENE_SCALE,
+            height / FOCUS_WORLD_HEIGHT,
+            width > 0 ? width / MIN_VISIBLE_WORLD_WIDTH : MIN_SCENE_SCALE,
+        );
+        const scale = Math.max(baseScale, zoomScale);
+        const offsetY = height - WORLD_HEIGHT * scale;
+        return {
+            scale,
+            worldW: scale > 0 ? width / scale : 0,
+            offsetY,
+            topWorldY: scale > 0 ? -offsetY / scale : 0,
+        };
     }
 
     /**
@@ -895,7 +927,7 @@ export class StreetScreen extends BaseScreen {
         const centerX = car.direction === 1
             ? -trackHalf + car.progress * travel
             : canvasW + trackHalf - car.progress * travel;
-        const groundY = LANES[car.lane].groundY * layout.scale;
+        const groundY = LANES[car.lane].groundY * layout.scale + layout.offsetY;
         const centerY = groundY - size.height / 2;
         return {
             centerX,
@@ -1012,7 +1044,7 @@ export class StreetScreen extends BaseScreen {
         }
         this.streetWorldWidth = layout.worldW;
         this._rebuildStreetBlocks(layout.worldW);
-        this._rebuildSnow(layout.worldW);
+        this._rebuildSnow(layout.worldW, layout.topWorldY);
     }
 
     /**
@@ -1154,9 +1186,10 @@ export class StreetScreen extends BaseScreen {
     /**
      * Rebuilds gently falling snowflakes across the visible world.
      *
-     * @param worldW - visible world width
+     * @param worldW    - visible world width
+     * @param topWorldY - top visible world Y (spawn range starts here)
      */
-    private _rebuildSnow(worldW: number): void {
+    private _rebuildSnow(worldW: number, topWorldY: number): void {
         this.snowflakes = [];
         if (worldW <= 0) {
             return;
@@ -1181,7 +1214,7 @@ export class StreetScreen extends BaseScreen {
             const spinny = sprite === 1 || sprite === 3;
             this.snowflakes.push({
                 x: Math.random() * worldW,
-                y: Math.random() * WORLD_HEIGHT,
+                y: topWorldY + Math.random() * (WORLD_HEIGHT - topWorldY),
                 vy: (0.022 + radius * 0.009 + Math.random() * 0.012) * (0.8 + depth * 0.35),
                 vx: 0.003 + Math.random() * 0.012,
                 sway: 0.004 + Math.random() * 0.012,
@@ -1209,9 +1242,13 @@ export class StreetScreen extends BaseScreen {
         const direction: 1 | -1 = Math.random() > 0.5 ? 1 : -1;
         const size = (9 + Math.random() * 6) * layout.scale;
         const margin = size * 6;
+        const skyHeight = Math.max(
+            size * 4,
+            (BIRD_SKY_BOTTOM_WORLD_Y - layout.topWorldY) * layout.scale,
+        );
         this.birds.push({
             x: direction === 1 ? -margin : canvasW + margin,
-            y: (0.05 + Math.random() * 0.26) * canvasH,
+            y: (0.12 + Math.random() * 0.66) * Math.min(skyHeight, canvasH),
             vx: direction * (0.09 + Math.random() * 0.065) * layout.scale,
             vy: (Math.random() - 0.5) * 0.02 * layout.scale,
             size,
@@ -1279,7 +1316,7 @@ export class StreetScreen extends BaseScreen {
             ) * frameDelta;
             flake.y += flake.vy * frameDelta;
             if (flake.y > WORLD_HEIGHT + flake.radius) {
-                flake.y = -flake.radius;
+                flake.y = layout.topWorldY - flake.radius;
                 flake.x = Math.random() * layout.worldW;
             }
             if (flake.x < -flake.radius) {
@@ -1427,6 +1464,7 @@ export class StreetScreen extends BaseScreen {
         snowPhase: number,
     ): void {
         const scale = layout.scale;
+        const offsetY = layout.offsetY;
         const worldW = layout.worldW;
         const step = 8;
         const points: { x: number; y: number; localH: number }[] = [];
@@ -1444,13 +1482,13 @@ export class StreetScreen extends BaseScreen {
         for (let i = 0; i < points.length; i++) {
             const p = points[i];
             if (i === 0) {
-                ctx.moveTo(p.x * scale, p.y * scale);
+                ctx.moveTo(p.x * scale, p.y * scale + offsetY);
             } else {
-                ctx.lineTo(p.x * scale, p.y * scale);
+                ctx.lineTo(p.x * scale, p.y * scale + offsetY);
             }
         }
-        ctx.lineTo(worldW * scale, LAWN_TOP_Y * scale);
-        ctx.lineTo(0, LAWN_TOP_Y * scale);
+        ctx.lineTo(worldW * scale, LAWN_TOP_Y * scale + offsetY);
+        ctx.lineTo(0, LAWN_TOP_Y * scale + offsetY);
         ctx.closePath();
         ctx.fillStyle = color;
         ctx.fill();
@@ -1480,9 +1518,9 @@ export class StreetScreen extends BaseScreen {
             const depth = Math.max(1.5, localH * clampedRatio);
             const grad = ctx.createLinearGradient(
                 0,
-                topY * scale,
+                topY * scale + offsetY,
                 0,
-                (topY + depth) * scale,
+                (topY + depth) * scale + offsetY,
             );
             grad.addColorStop(0, `rgba(${snowRgb}, 0.96)`);
             grad.addColorStop(0.3, `rgba(${snowRgb}, 0.78)`);
@@ -1492,7 +1530,7 @@ export class StreetScreen extends BaseScreen {
             ctx.fillStyle = grad;
             ctx.fillRect(
                 x * scale,
-                topY * scale,
+                topY * scale + offsetY,
                 (x1 - x) * scale + 0.7,
                 depth * scale,
             );
@@ -1577,6 +1615,8 @@ export class StreetScreen extends BaseScreen {
     private _drawStreet(ctx: CanvasRenderingContext2D, layout: SceneLayout): void {
         const scale = layout.scale;
         const worldW = layout.worldW;
+        ctx.save();
+        ctx.translate(0, layout.offsetY);
         const fill = (x: number, y: number, w: number, h: number, color: string) => {
             ctx.fillStyle = color;
             ctx.fillRect(x * scale, y * scale, w * scale, h * scale);
@@ -1648,6 +1688,7 @@ export class StreetScreen extends BaseScreen {
         fill(0, BOTTOM_GRASS_DARK_END_Y, worldW, WORLD_HEIGHT - BOTTOM_GRASS_DARK_END_Y, SNOW_SHADE_COLOR);
 
         this._drawSnowBanks(ctx, layout);
+        ctx.restore();
     }
 
     /**
@@ -1936,7 +1977,7 @@ export class StreetScreen extends BaseScreen {
             }
             ctx.save();
             ctx.globalAlpha = flake.alpha;
-            ctx.translate(flake.x * scale, flake.y * scale);
+            ctx.translate(flake.x * scale, flake.y * scale + layout.offsetY);
             ctx.rotate(flake.rotation);
             ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
             ctx.restore();

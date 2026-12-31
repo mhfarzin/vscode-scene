@@ -32,6 +32,10 @@ ext install mh-farzin.vscode-scene
 
 <img src="https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/aquarium.gif" alt="Aquarium Demo" width="400" />
 
+### 🚗 Street
+
+<img src="https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/street.gif" alt="Street Demo" width="400" />
+
 ### 🌟 Stars
 
 <img src="https://codeberg.org/mhfarzin/assets/raw/branch/main/vscode-scene/stars.gif" alt="Stars Demo" width="400" />
@@ -50,7 +54,7 @@ A pure Canvas2D sky scene featuring **procedurally generated drifting clouds** a
 
 ### 🚗 Street
 
-A pure Canvas2D neighborhood street scene with **29 cartoon vehicles** — 25 cars, taxis, vans, buses, and trucks plus **4 motorbike/scooter riders** (motorbikes are weighted 3× so they appear more often) — taking turns on the street, at most **3 vehicles at a time** (up to 2 per lane, with safe spacing and car-following slowdown). The streetscape is assembled from modular buildings and trees extracted from a Vecteezy EPS, repeated responsively to fill any viewport width (about 3 buildings in a narrow sidebar and 10+ in a wide view), with procedural sky, hills, picket fence, and street. It is a gentle **winter scene**: snow blankets the lawns and grass, snow-banks line both edges of the plowed street, snow caps the hills, and snow rests on trees, rooftops, and cars. Soft snowflakes in varied shapes (soft dots, crystals, clusters, and sparkles) fall slowly with a natural sway against a clear sky. Every car has **animated rolling wheels**, gentle speed variation, passing slowdowns with glowing brake lights, a subtle suspension bob, rear-wheel dust, and exhaust smoke. Small birds occasionally fly past.
+A pure Canvas2D neighborhood street scene with **29 cartoon vehicles** — 25 cars, taxis, vans, buses, and trucks plus **4 motorbike/scooter riders** (motorbikes are weighted 3× so they appear more often) — taking turns on the street, at most **3 vehicles at a time** (up to 2 per lane, with safe spacing and car-following slowdown). The streetscape is assembled from modular buildings and trees extracted from a Vecteezy EPS, repeated responsively to fill any viewport width (about 3 buildings in a narrow sidebar and 10+ in a wide view), with procedural sky, hills, picket fence, and street. It is a gentle **winter scene**: snow blankets the lawns and grass, snow-banks line both edges of the plowed street, snow caps the hills, and snow rests on trees, rooftops, and cars. Soft snowflakes in varied shapes (soft dots, crystals, clusters, and sparkles) fall slowly with a natural sway against a clear sky. Every car has **animated rolling wheels**, gentle speed variation, passing slowdowns with glowing brake lights, a subtle suspension bob, rear-wheel dust, and exhaust smoke. Small birds occasionally fly past. The scene adapts to the sidebar size: short views zoom in on the bottom-anchored street content and crop the empty upper sky so buildings and vehicles stay legible, while larger views keep the full panorama.
 
 ### 🐠 Aquarium
 

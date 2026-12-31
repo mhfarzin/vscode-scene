@@ -26,6 +26,14 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
   resolution for crisp edges, and each of the 25 vehicles has a tuned
   relative size scale so proportions match real-world vehicle sizes.
 
+### Fixed
+- **Street scene framing in the sidebar** — short views now zoom in on the
+  bottom-anchored street content and crop the empty upper sky, keeping
+  buildings and vehicles legible instead of shrinking the whole scene. Larger
+  views keep the full panorama.
+- **README** — added the Street scene preview GIF and documented the
+  responsive framing behavior.
+
 ## [1.1.0] - 2026-08-27
 
 ### Added
